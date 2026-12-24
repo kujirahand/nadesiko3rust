@@ -718,6 +718,35 @@ mod test_runner {
     }
 
     #[test]
+    fn test_if_array_subject() {
+        for (cond, expected) in [("A[0]が5ならば", "偽"), ("A[0]が1ならば", "真"), ("A[0]が5でなければ", "真"), ("[1]が[1]ならば", "真")] {
+            let code = format!("A=[1]\nもし、{cond}\n「真」を表示\n違えば\n「偽」を表示\nここまで");
+            assert_eq!(eval_print_str(&code), expected, "{cond}");
+        }
+    }
+
+    #[test]
+    fn test_if_surplus_in_cond() {
+        for cond in ["Aを5ならば", "A 5ならば"] {
+            let code = format!("A=1\nもし、{cond}\n3を足して表示\nここまで");
+            assert!(eval_print_str(&code).starts_with("!!"), "{cond}");
+        }
+    }
+
+    #[test]
+    fn test_compare_word_with_variable() {
+        for (cond, expected) in [("AがB以上ならば", "真"), ("AがB以下ならば", "偽"), ("AがB超ならば", "真"), ("AがB未満ならば", "偽")] {
+            let code = format!("A=5;B=3\nもし、{cond}「真」を表示。\n違えば「偽」を表示。");
+            assert_eq!(eval_print_str(&code), expected, "{cond}");
+        }
+    }
+
+    #[test]
+    fn test_return_array_with_josi() {
+        assert_eq!(eval_str("●F\n[7]で戻る\nここまで\nA=F\nA[0]を表示"), "7");
+    }
+
+    #[test]
     fn test_eq() {
         for (code, expected) in [
             ("「abc」=「xyz」", "偽"),

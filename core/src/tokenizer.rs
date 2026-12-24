@@ -429,6 +429,17 @@ fn read_word(result: &mut Vec<Token>, cur: &mut StrCur) -> bool {
     } else { false };
     // 送りがなをカット
     word = delete_okurigana(word);
+    // 「B以上」のような語は、オリジナルのなでしこ3と同じく「B」と「以上」に分割する
+    for suffix in ["以上", "以下", "未満", "超"] {
+        let suffix: Vec<char> = suffix.chars().collect();
+        if word.len() > suffix.len() && word.ends_with(&suffix) {
+            let head: String = word.drain(..word.len() - suffix.len()).collect();
+            let kind = reserved_words::check_kind(&head);
+            let end = start + head.chars().count() as i32;
+            result.push(Token::new(kind, NValue::from_string(head), None, TokenPos::new(start, end, cur.fileno)));
+            break;
+        }
+    }
     if !word.is_empty() {
         // トークンを追加
         let word_s: String = word.iter().collect();

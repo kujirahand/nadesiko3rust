@@ -316,7 +316,7 @@ impl Parser {
         // 条件式を取得
         let depth = self.stack.len();
         if !self.check_value() {
-            self.throw_error_token("『もし』文で条件式がありません。", mosi_t);
+            self.throw_error_token("『もし』文で条件式がありません。", mosi_t.clone());
             return None;
         }
         // 「Aが3以上ならば」のように、「ならば」等の助詞が付くまで続きを読む
@@ -348,6 +348,12 @@ impl Parser {
             cond1 = Node::new_operator(
                 '!', cond1, Node::new_nop(), Some(josi1),
                 self.pos(&mosi_t));
+        }
+        // 条件に使われなかった値が残っていれば、後の命令に使われないようにエラーにする
+        if self.stack.len() > depth {
+            self.stack.truncate(depth);
+            self.throw_error_token("『もし』の条件式に余分な値があります。", mosi_t);
+            return None;
         }
         Some(cond1)
     }
@@ -737,9 +743,10 @@ impl Parser {
         if self.cur.eq_kind(TokenKind::BracketL) {
             let t = self.cur.next();
             let mut nlist = vec![];
+            let mut josi = None;
             loop {
                 if self.cur.eq_kind(TokenKind::BracketR) {
-                    self.cur.next();
+                    josi = self.cur.next().josi;
                     break;
                 }
                 let b = self.check_value_one();
@@ -757,7 +764,7 @@ impl Parser {
                 }
             }
             let nv = NodeValue::NodeList(nlist);
-            let ca = Node::new(NodeKind::ArrayCreate, nv, None, self.pos(&t));
+            let ca = Node::new(NodeKind::ArrayCreate, nv, josi, self.pos(&t));
             self.stack.push(ca);
             return true;
         }
@@ -854,6 +861,7 @@ impl Parser {
         if self.cur.peek_kind() == TokenKind::BracketL {
             let mut index_vec = vec![node];
             let t = self.cur.next();
+            let josi;
             loop {
                 let b = self.check_value();
                 if !b {
@@ -867,14 +875,15 @@ impl Parser {
                 let index_node = self.stack.pop().unwrap_or(Node::new_nop());
                 index_vec.push(index_node);
                 // n次元配列か？
-                self.cur.next(); // skip ']'
+                let close_josi = self.cur.next().josi; // skip ']'
                 if self.cur.peek_kind() == TokenKind::BracketL {
                     self.cur.next();
                     continue;
                 }
+                josi = close_josi;
                 break;
             }
-            let ref_node = Node::new(NodeKind::ArrayRef, NodeValue::NodeList(index_vec), None, self.pos(&t));
+            let ref_node = Node::new(NodeKind::ArrayRef, NodeValue::NodeList(index_vec), josi, self.pos(&t));
             self.stack.push(ref_node);
         } else {
             self.stack.push(node);
