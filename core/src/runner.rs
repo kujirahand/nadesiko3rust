@@ -747,6 +747,15 @@ mod test_runner {
     }
 
     #[test]
+    fn test_array_literal_after_josi() {
+        for (cond, expected) in [("Aが[1]ならば", "真"), ("Aが[0]ならば", "偽"), ("Aが[1]でなければ", "偽"),
+            ("Aが[1,2]ならば", "偽"), ("B[0]が[1]ならば", "真"), ("B[1][0]が[2]ならば", "偽")] {
+            let code = format!("A=[1];B=[[1],[3,4]]\nもし、{cond}「真」を表示。\n違えば「偽」を表示。");
+            assert_eq!(eval_print_str(&code), expected, "{cond}");
+        }
+    }
+
+    #[test]
     fn test_eq() {
         for (code, expected) in [
             ("「abc」=「xyz」", "偽"),

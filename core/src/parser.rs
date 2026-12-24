@@ -857,8 +857,8 @@ impl Parser {
             // 絶対ある
             None => { return false },
         };
-        // 添字があるか？
-        if self.cur.peek_kind() == TokenKind::BracketL {
+        // 添字があるか？ (「Aが[1]」のように助詞があれば、後ろの [ ] は添字ではなく別の値)
+        if word_t.josi.is_none() && self.cur.peek_kind() == TokenKind::BracketL {
             let mut index_vec = vec![node];
             let t = self.cur.next();
             let josi;
@@ -876,7 +876,7 @@ impl Parser {
                 index_vec.push(index_node);
                 // n次元配列か？
                 let close_josi = self.cur.next().josi; // skip ']'
-                if self.cur.peek_kind() == TokenKind::BracketL {
+                if close_josi.is_none() && self.cur.peek_kind() == TokenKind::BracketL {
                     self.cur.next();
                     continue;
                 }
