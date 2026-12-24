@@ -24,29 +24,33 @@ pub enum NodeValue {
     Operator(NodeValueParamOperator),
     CallFunc(String, usize, Vec<Node>), // 関数(FuncNo, Args) CallFuncNo link to context.CallFuncs[FuncNo]
 }
-impl NodeValue {
-    pub fn from_str(v: &str) -> Self {
-        Self::S(v.to_string())
-    }
-    pub fn to_string(&self) -> String {
-        match self {
+impl std::fmt::Display for NodeValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let s = match self {
             NodeValue::Empty => String::from(""),
-            NodeValue::S(v) => format!("{}", v),
+            NodeValue::S(v) => v.to_string(),
             NodeValue::I(v) => format!("{}", v),
             NodeValue::F(v) => format!("{}", v),
             NodeValue::B(v) => if *v { String::from("真") } else { String::from("偽") },
             NodeValue::A(v) => format!("A[len({})]", v.len()),
             NodeValue::Link(v) => {
                 let b: RefMut<NodeValue> = v.borrow_mut();
-                format!("Link:{}", b.to_string())
+                format!("Link:{}", b)
             },
             NodeValue::LetVar(v) => format!("{}={}", v.var_info.name, nodes_to_string(&v.value_node, ",")),
-            NodeValue::NodeList(nodes) => format!("[{}]", nodes_to_string(&nodes, ",")),
+            NodeValue::NodeList(nodes) => format!("[{}]", nodes_to_string(nodes, ",")),
             NodeValue::Operator(op) => format!("({})[{}]", op.flag, nodes_to_string(&op.nodes, ",")),
-            NodeValue::GetVar(v) => format!("{}", v.name.clone()),
-            NodeValue::CallFunc(name, _no, nodes) => format!("{}({})", name, nodes_to_string(&nodes, ",")),
+            NodeValue::GetVar(v) => v.name.clone(),
+            NodeValue::CallFunc(name, _no, nodes) => format!("{}({})", name, nodes_to_string(nodes, ",")),
             // _ => String::from(""),
-        }
+        };
+        f.write_str(&s)
+    }
+}
+impl NodeValue {
+    #[allow(clippy::should_implement_trait)]
+    pub fn from_str(v: &str) -> Self {
+        Self::S(v.to_string())
     }
     pub fn to_bool(&self) -> bool {
         match self {
@@ -73,7 +77,7 @@ impl NodeValue {
             NodeValue::Empty => def_value,
             NodeValue::S(v) => v.parse().unwrap_or(def_value),
             NodeValue::I(v) => *v as f64,
-            NodeValue::F(v) => *v as f64,
+            NodeValue::F(v) => *v,
             NodeValue::B(v) => if *v { TRUE_VALUE as f64 } else { FALSE_VALUE as f64 }
             _ => def_value,
         }
@@ -87,39 +91,36 @@ impl NodeValue {
     }
     pub fn to_nodes(&self) -> Vec<Node> {
         match self {
-            NodeValue::NodeList(nodes) => return nodes.clone(),
+            NodeValue::NodeList(nodes) => nodes.clone(),
             _ => vec![],
         }
     }
     pub fn get_array_index(&self, index: usize) -> Option<NodeValue> {
-        return match self {
+        match self {
             NodeValue::A(nlist) => {
                 let v = nlist[index].clone();
-                return Some(v);
+                Some(v)
             }
             _ => None
         }
     }
     pub fn get_array_index_mut(&mut self, index: usize) -> Option<&mut NodeValue> {
-        return match self {
+        match self {
             NodeValue::A(nlist) => {
-                return nlist.get_mut(index);
+                nlist.get_mut(index)
             }
             _ => None
         }
     }
     pub fn set_array_index(&mut self, index: usize, value: NodeValue) -> bool {
-        match self {
-            NodeValue::A(nlist) => {
-                while nlist.len() <= index {
-                    nlist.push(NodeValue::Empty);
-                }
-                nlist[index] = value;
-                return true;
+        if let NodeValue::A(nlist) = self {
+            while nlist.len() <= index {
+                nlist.push(NodeValue::Empty);
             }
-            _ => {},
+            nlist[index] = value;
+            return true;
         }
-        return false;
+        false
     }
 }
 
@@ -136,13 +137,13 @@ impl NodeValue {
             (NodeValue::S(lv), NodeValue::S(rv)) => NodeValue::S(format!("{}{}", lv, rv)),
             // string + number
             (NodeValue::S(lv), NodeValue::I(rv)) => NodeValue::I(lv.parse().unwrap_or(0) as isize + rv),
-            (NodeValue::S(lv), NodeValue::F(rv)) => NodeValue::F(lv.parse().unwrap_or(0.0) as f64 + rv),
+            (NodeValue::S(lv), NodeValue::F(rv)) => NodeValue::F(lv.parse().unwrap_or(0.0) + rv),
             // other
             _ => NodeValue::Empty,
         }
     }
     pub fn calc_plus_str(left: &NodeValue, right: &NodeValue) -> NodeValue {
-        let s = format!("{}{}", left.to_string(), right.to_string());
+        let s = format!("{}{}", left, right);
         NodeValue::S(s)
     }
     pub fn calc_minus(left: &NodeValue, right: &NodeValue) -> NodeValue {
@@ -171,9 +172,9 @@ impl NodeValue {
     pub fn calc_div(left: &NodeValue, right: &NodeValue) -> NodeValue {
         match (left, right) {
             (NodeValue::I(lv), NodeValue::I(rv)) => NodeValue::F(*lv as f64 / *rv as f64),
-            (NodeValue::I(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) / *rv as f64),
-            (NodeValue::F(lv), NodeValue::I(rv)) => NodeValue::F((*lv as f64) / *rv as f64),
-            (NodeValue::F(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) / *rv as f64),
+            (NodeValue::I(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) / *rv),
+            (NodeValue::F(lv), NodeValue::I(rv)) => NodeValue::F(*lv / *rv as f64),
+            (NodeValue::F(lv), NodeValue::F(rv)) => NodeValue::F(*lv / *rv),
             (NodeValue::S(_), _) => NodeValue::F(left.to_float(0.0) / right.to_float(0.0)),
             (_, _) => NodeValue::Empty,
         }
@@ -181,9 +182,9 @@ impl NodeValue {
     pub fn calc_mod(left: &NodeValue, right: &NodeValue) -> NodeValue {
         match (left, right) {
             (NodeValue::I(lv), NodeValue::I(rv)) => NodeValue::I(*lv % *rv),
-            (NodeValue::I(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) % *rv as f64),
-            (NodeValue::F(lv), NodeValue::I(rv)) => NodeValue::F((*lv as f64) % *rv as f64),
-            (NodeValue::F(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) % *rv as f64),
+            (NodeValue::I(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) % *rv),
+            (NodeValue::F(lv), NodeValue::I(rv)) => NodeValue::F(*lv % *rv as f64),
+            (NodeValue::F(lv), NodeValue::F(rv)) => NodeValue::F(*lv % *rv),
             (NodeValue::S(_), _) => NodeValue::F(left.to_float(0.0) / right.to_float(0.0)),
             (_, _) => NodeValue::Empty,
         }

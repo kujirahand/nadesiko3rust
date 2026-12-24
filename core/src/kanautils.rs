@@ -18,13 +18,13 @@ macro_rules! in_range {
 /// 半角アルファベットか
 #[allow(dead_code)]
 pub fn is_alpha(c: char) -> bool {
-    in_range![c => 'a'..='z', 'A'..='Z']
+    c.is_ascii_alphabetic()
 }
 
 /// 半角数字か
 #[allow(dead_code)]
 pub fn is_numeric(c: char) -> bool {
-    ('0'..='9').contains(&c)
+    c.is_ascii_digit()
 }
 
 /// ひらがなか
@@ -40,10 +40,7 @@ pub fn is_word_chars(c: char) -> bool {
     let cu: u32 = c as u32;
     // ASCII領域
     if cu <= 0xFF {
-        if in_range![
-            c => '0'..='9', 'a'..='z', 'A'..='Z', '_'..='_'
-        ] { return true; }
-        return false;
+        return c.is_ascii_alphanumeric() || c == '_';
     }
     // 非ASCII領域
     // @see https://www.asahi-net.or.jp/~ax2s-KMTN/ref/unicode/index_u.html
@@ -68,7 +65,7 @@ pub fn is_word_chars(c: char) -> bool {
         0x25A0..=0x25FF, // 幾何学模様(●や▲)
         0x3000..=0x303F  // CJKの記号と句読点(「」や【】や『』) @see https://www.asahi-net.or.jp/~ax2s-KMTN/ref/unicode/u3000.html
     ] { return false; }
-    return true;
+    true
 }
 
 pub fn char_from_u32(i: u32, def: char) -> char {
@@ -97,8 +94,8 @@ mod test_charutils {
     use super::*;
     #[test]
     fn test_to_half() {
-        assert_eq!(is_half('!'), true);
-        assert_eq!(is_half('！'), false);
+        assert!(is_half('!'));
+        assert!(!is_half('！'));
         assert_eq!('！' as u32, 0xFF01);
         assert_eq!(to_half_ascii('！'), '!');
         assert_eq!(to_half_ascii('Ａ'), 'A');
@@ -107,9 +104,9 @@ mod test_charutils {
     }
     #[test]
     fn test_range() {
-        assert_eq!(is_alpha('a'), true);
-        assert_eq!(is_alpha('B'), true);
-        assert_eq!(is_alpha('3'), false);
-        assert_eq!(is_alpha('$'), false);
+        assert!(is_alpha('a'));
+        assert!(is_alpha('B'));
+        assert!(!is_alpha('3'));
+        assert!(!is_alpha('$'));
     }
 }

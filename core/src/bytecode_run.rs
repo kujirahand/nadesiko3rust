@@ -18,7 +18,7 @@ pub fn run(items: &mut BytecodeItems) -> Result<NodeValue, String> {
                 let name = items.get_string(*id);
                 match items.stack.pop() {
                     Some(v) => { items.global_vars.insert(name, v); },
-                    None => { items.errors.push(format!("[system] stack not enough")); }
+                    None => { items.errors.push("[system] stack not enough".to_string()); }
                 }
             },
             Bytecode::GetVarGlobal(id) => {

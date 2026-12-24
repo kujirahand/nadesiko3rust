@@ -77,36 +77,38 @@ pub struct Node {
     pub josi: Option<String>,
     pub pos: NodePos,
 }
-impl Node {
-    /// ノードを文字列変換する
-    pub fn to_string(&self) -> String {
-        match self.kind {
+impl std::fmt::Display for Node {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let s = match self.kind {
             NodeKind::Nop => String::from("Nop"),
-            NodeKind::NodeList => format!("NodeList:{}", self.value.to_string()),
+            NodeKind::NodeList => format!("NodeList:{}", self.value),
             NodeKind::Int => format!("{}", self.value.to_int(0)),
             NodeKind::Number => format!("{}", self.value.to_float(0.0)),
-            NodeKind::Bool => format!("{}", self.value.to_string()),
-            NodeKind::String => format!("\"{}\"", self.value.to_string()),
-            NodeKind::Comment => format!("/* {} */", self.value.to_string()),
-            NodeKind::LetVarGlobal => format!("Let:{}", self.value.to_string()),
-            NodeKind::GetVarGlobal => format!("{}", self.value.to_string()),
-            NodeKind::LetVarLocal => format!("LetLocal:{}", self.value.to_string()),
-            NodeKind::GetVarLocal => format!("Local({})", self.value.to_string()),
-            NodeKind::Operator => format!("{}", self.value.to_string()),
-            NodeKind::CallSysFunc => format!("Sys:{}", self.value.to_string()),
-            NodeKind::CallUserFunc => format!("Usr:{}", self.value.to_string()),
-            NodeKind::If => format!("If:{}", self.value.to_string()),
-            NodeKind::Kai => format!("N回:{}", self.value.to_string()),
+            NodeKind::Bool => self.value.to_string(),
+            NodeKind::String => format!("\"{}\"", self.value),
+            NodeKind::Comment => format!("/* {} */", self.value),
+            NodeKind::LetVarGlobal => format!("Let:{}", self.value),
+            NodeKind::GetVarGlobal => self.value.to_string(),
+            NodeKind::LetVarLocal => format!("LetLocal:{}", self.value),
+            NodeKind::GetVarLocal => format!("Local({})", self.value),
+            NodeKind::Operator => self.value.to_string(),
+            NodeKind::CallSysFunc => format!("Sys:{}", self.value),
+            NodeKind::CallUserFunc => format!("Usr:{}", self.value),
+            NodeKind::If => format!("If:{}", self.value),
+            NodeKind::Kai => format!("N回:{}", self.value),
             NodeKind::Break => String::from("Break"),
             NodeKind::Continue => String::from("Continue"),
             NodeKind::For => String::from("For"),
-            NodeKind::Return => format!("戻る:{}", self.value.to_string()),
-            NodeKind::ArrayCreate => format!("配列生成"),
-            NodeKind::ArrayRef => format!("配列参照"),
-            NodeKind::ArrayLet => format!("配列代入"),
+            NodeKind::Return => format!("戻る:{}", self.value),
+            NodeKind::ArrayCreate => "配列生成".to_string(),
+            NodeKind::ArrayRef => "配列参照".to_string(),
+            NodeKind::ArrayLet => "配列代入".to_string(),
             // _ => format!("{:?}", self.kind),
-        }
+        };
+        f.write_str(&s)
     }
+}
+impl Node {
     /// 新規ノードを作成
     pub fn new(kind: NodeKind, value: NodeValue, josi: Option<String>, pos: NodePos) -> Self {
         Self {
@@ -146,7 +148,7 @@ impl Node {
     pub fn eq_josi(&self, dest_josi: &str) -> bool {
         match &self.josi {
             Some(j) => j.eq(dest_josi),
-            None => dest_josi == "",
+            None => dest_josi.is_empty(),
         }
     }
     pub fn is_renbun_josi(&self) -> bool {
@@ -169,7 +171,7 @@ pub fn nodes_to_string_lineno(nodes: &[Node], delimiter: &str) -> String {
 fn join_nodes(nodes: &[Node], delimiter: &str, line_head: impl Fn(&Node) -> String) -> String {
     let lines: Vec<String> = nodes.iter().map(|node| {
         if delimiter == "\n" {
-            format!("{}{}", line_head(node), node.to_string())
+            format!("{}{}", line_head(node), node)
         } else {
             node.to_string()
         }

@@ -21,7 +21,7 @@ impl TokenCur {
     }
 
     pub fn can_read(&self) -> bool {
-        return self.index < self.length
+        self.index < self.length
     }
 
     pub fn seek(&mut self, value: i32) {
@@ -42,16 +42,14 @@ impl TokenCur {
     }
 
     pub fn eq_operator(&self) -> bool {
-        let k = self.peek_kind();
-        match k {
+        matches!(self.peek_kind(),
             TokenKind::PlusStr |
             TokenKind::Plus | TokenKind::Minus | TokenKind::Mul | 
             TokenKind::Div | TokenKind::Mod | TokenKind::Pow |
             TokenKind::Eq | TokenKind::Not | TokenKind::Gt | TokenKind::GtEq |
             TokenKind::Lt | TokenKind::LtEq | 
-            TokenKind::And | TokenKind::Or => true,
-            _ => false,
-        }
+            TokenKind::And | TokenKind::Or
+        )
     }
 
     pub fn peek(&self) -> Token {
@@ -60,6 +58,7 @@ impl TokenCur {
         t.clone()
     }
 
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Token {
         if !self.can_read() { return Token::new_empty() }
         let t = &self.tokens[self.index];
@@ -100,7 +99,7 @@ mod test_tokencur {
         let t = tokenizer::tokenize_test("123 'abc'");
         let cur = TokenCur::new(t);
         assert_eq!(cur.peek_kind(), TokenKind::Int);
-        assert_eq!(cur.eq_kinds(&[TokenKind::Int, TokenKind::String]), true);
+        assert!(cur.eq_kinds(&[TokenKind::Int, TokenKind::String]));
         //
         let t = tokenizer::tokenize_test("123回");
         let mut cur = TokenCur::new(t);

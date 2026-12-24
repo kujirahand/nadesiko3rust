@@ -15,6 +15,12 @@ pub struct NodeVarMeta {
     pub read_only: bool,
     pub kind: NodeVarKind,
 }
+impl Default for NodeVarMeta {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NodeVarMeta {
     pub fn new() -> Self {
         Self {
@@ -28,6 +34,12 @@ impl NodeVarMeta {
 pub struct NodeScopeList {
     pub scopes: Vec<NodeScope>,
 }
+impl Default for NodeScopeList {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NodeScopeList {
     pub fn new() -> Self {
         // generate system and global
@@ -37,6 +49,7 @@ impl NodeScopeList {
         let scopes = vec![sys_scope, user_global];
         Self { scopes }
     }
+    #[allow(clippy::len_without_is_empty)] // 必ずシステムとグローバルのスコープがある
     pub fn len(&self) -> usize {
         self.scopes.len()
     }
@@ -97,7 +110,7 @@ impl NodeScopeList {
         if scope.var_values.len() > info.no {
             return scope.var_values.get_mut(info.no);
         }
-        return None;
+        None
     }
     pub fn get_var_meta(&self, info: &NodeVarInfo) -> Option<NodeVarMeta> {
         let scope: &NodeScope = &self.scopes[info.level];
@@ -115,6 +128,12 @@ pub struct NodeScope {
     pub var_values: Vec<NodeValue>,
     pub var_metas: Vec<NodeVarMeta>,
 }
+impl Default for NodeScope {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NodeScope {
     pub fn new() -> Self {
         // prepare

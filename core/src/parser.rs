@@ -38,7 +38,7 @@ impl Parser {
         self.context.throw_error(NodeErrorKind::ParserError, NodeErrorLevel::Error, msg, pos);
     }
     pub fn throw_error_token(&mut self, msg: &str, t: Token) {
-        let message = format!("『{}』の近くで、{}。", t.value.to_string(), msg);
+        let message = format!("『{}』の近くで、{}。", t.value, msg);
         self.throw_error(message, self.pos(&t));
     }
     pub fn pos(&self, t: &Token) -> NodePos {
@@ -106,24 +106,24 @@ impl Parser {
     }
 
     fn stack_last_eq(&self, kind: NodeKind) -> bool {
-        if self.stack.len() == 0 { return false; }
+        if self.stack.is_empty() { return false; }
         let last_node = &self.stack[self.stack.len() - 1];
-        return last_node.kind == kind;
+        last_node.kind == kind
     }
 
     fn stack_last_josi_eq(&self, josi_s: &str) -> bool {
-        if self.stack.len() == 0 { return false; }
+        if self.stack.is_empty() { return false; }
         let last_node = &self.stack[self.stack.len() - 1];
         last_node.eq_josi(josi_s)
     }
     fn stack_last_josi(&self) -> Option<String> {
-        if self.stack.len() == 0 { return None; }
+        if self.stack.is_empty() { return None; }
         let last_node = &self.stack[self.stack.len() - 1];
         last_node.josi.clone()
     }
 
     fn new_simple_node(&self, kind: NodeKind, t: &Token) -> Node {
-        return Node::new(kind, NodeValue::Empty, None, self.pos(t))
+        Node::new(kind, NodeValue::Empty, None, self.pos(t))
     }
 
     fn sentence(&mut self) -> Option<Node> {
@@ -206,7 +206,7 @@ impl Parser {
             }
         }
         // スタックの余剰があればエラーとして報告する
-        if self.stack.len() > 0 {
+        if !self.stack.is_empty() {
             let pos: NodePos = self.pos(&self.cur.peek());
             let errmsg = String::from("計算式に次の余剰があります。");
             let args: Vec<String> = self.stack.iter().map(|n| n.to_string()).collect();
@@ -219,7 +219,7 @@ impl Parser {
     fn check_flag(&mut self) -> Option<Node> {
         if !self.cur.eq_kind(TokenKind::Flag) { return None; }
         let t = self.cur.next(); // flag
-        self.throw_error(format!("フラグ『{}』があります。", t.value.to_string()), self.pos(&t));
+        self.throw_error(format!("フラグ『{}』があります。", t.value), self.pos(&t));
         None
     }
 
@@ -293,7 +293,7 @@ impl Parser {
         if !self.cur.eq_kind(TokenKind::Comment) { return None; }
         let t = self.cur.next();
         let comment = t.value.to_string();
-        if comment.len() == 0 { return None; }
+        if comment.is_empty() { return None; }
         let node = Node::new(
             NodeKind::Comment,
             NodeValue::S(comment),
@@ -388,10 +388,7 @@ impl Parser {
             self.cur.next();
         }
         // 条件式を得る
-        let cond = match self.check_if_cond(mosi_t) {
-            Some(n) => n,
-            None => return None,
-        };
+        let cond = self.check_if_cond(mosi_t)?;
         // コメントなどがあれば飛ばす
         self.skip_comma_comment();
         let mut true_nodes: Vec<Node> = vec![];
@@ -436,17 +433,14 @@ impl Parser {
                 if let Some(node) = self.sentence() {
                     false_nodes = vec![node];
                 }
-            } else {
-                if let Ok(nodes) = self.get_sentence_list() {
-                    false_nodes = nodes;
-                }
+            } else if let Ok(nodes) = self.get_sentence_list() {
+                false_nodes = nodes;
             }
         }
-        if !t_single_sentence || !f_single_sentence {
-            if self.cur.eq_kind(TokenKind::BlockEnd) {
+        if (!t_single_sentence || !f_single_sentence)
+            && self.cur.eq_kind(TokenKind::BlockEnd) {
                 self.cur.next(); // skip ここまで
             }
-        }
         // nodes -> node
         let t_node = Node::new(NodeKind::NodeList, NodeValue::NodeList(true_nodes), None, mosi_pos);
         let f_node = Node::new(NodeKind::NodeList, NodeValue::NodeList(false_nodes), None, mosi_pos);
@@ -467,7 +461,7 @@ impl Parser {
             Some(s) => s,
         };
         // 『もし..ならば』であれば続きは読まない
-        if let Some(_) = josi_list::is_josi_mosi(&josi_s) {
+        if josi_list::is_josi_mosi(&josi_s).is_some() {
             return true;
         }
 
@@ -481,7 +475,7 @@ impl Parser {
                     None => return true,
                     Some(s) => s,
                 };
-                if let Some(_) = josi_list::is_josi_mosi(&josi_s) {
+                if josi_list::is_josi_mosi(&josi_s).is_some() {
                     return true;
                 }
                 continue;
@@ -507,7 +501,7 @@ impl Parser {
             // index
             let index_b = self.check_value();
             if !index_b {
-                let msg = format!("変数『{}』への配列アクセスでインデックスの指定エラー。", word_t.value.to_string());
+                let msg = format!("変数『{}』への配列アクセスでインデックスの指定エラー。", word_t.value);
                 self.throw_error_token(&msg, bracket_t.clone());
                 return None;
             }
@@ -515,7 +509,7 @@ impl Parser {
             index_vec.push(index_node);
             // ]
             if !self.cur.eq_kind(TokenKind::BracketR) {
-                let msg = format!("変数『{}』への配列アクセスでインデックスの閉じ角括弧がありません。", word_t.value.to_string());
+                let msg = format!("変数『{}』への配列アクセスでインデックスの閉じ角括弧がありません。", word_t.value);
                 self.throw_error_token(&msg, bracket_t.clone());
                 // 書き忘れがあったとして続きを読み進める
             } else {
@@ -538,7 +532,7 @@ impl Parser {
         // value
         let value_node_b = self.check_value();
         if !value_node_b {
-            let msg = format!("配列変数『{}』への代入で値が読めません。", word_t.value.to_string());
+            let msg = format!("配列変数『{}』への代入で値が読めません。", word_t.value);
             self.throw_error_token(&msg, word_t);
             return None;
         }
@@ -567,7 +561,7 @@ impl Parser {
             let dainyu = self.cur.peek();
             self.cur.next();
             if self.cur.peek_kind() != TokenKind::Word {
-                self.throw_error(format!("『変数の(変数名)』の書式で変数を宣言してください。"), self.pos(&dainyu));
+                self.throw_error("『変数の(変数名)』の書式で変数を宣言してください。".to_string(), self.pos(&dainyu));
                 return None;
             }
             // only define local variables
@@ -579,10 +573,7 @@ impl Parser {
             }
         }
         // 配列への代入文か?
-        match self.check_let_array() {
-            Some(node) => return Some(node),
-            None => {}
-        }
+        if let Some(node) = self.check_let_array() { return Some(node) }
         // 代入文か?
         if !self.cur.eq_kinds(&[TokenKind::Word, TokenKind::Eq]) { return None; }
         let word: Token = self.cur.next();
@@ -590,12 +581,12 @@ impl Parser {
 
         // 値を取得する
         if !self.check_value() { // error
-            self.throw_error(format!("『{}』の代入文で値がありません。", word.value.to_string()), self.pos(&word));
+            self.throw_error(format!("『{}』の代入文で値がありません。", word.value), self.pos(&word));
             return None;
         }
         let value = match self.stack.pop() {
             None => {
-                self.throw_error(format!("『{}』の代入文で値がありません。", word.value.to_string()), self.pos(&word));
+                self.throw_error(format!("『{}』の代入文で値がありません。", word.value), self.pos(&word));
                 return None;
             },
             Some(node) => node,
@@ -605,12 +596,12 @@ impl Parser {
         // -------------------
         // ローカルに変数があるか？
         let var_name = &word.value.to_string();
-        let mut var_info:NodeVarInfo = match self.context.find_var_info(&var_name) {
+        let mut var_info:NodeVarInfo = match self.context.find_var_info(var_name) {
             Some(info) => info,
             None => {
                 // グローバル変数を生成
-                self.context.scopes.set_value(1, &var_name, NodeValue::Empty);
-                let info = self.context.find_var_info(&var_name);
+                self.context.scopes.set_value(1, var_name, NodeValue::Empty);
+                let info = self.context.find_var_info(var_name);
                 info.unwrap()
             },
         };
@@ -689,7 +680,7 @@ impl Parser {
             '(', value_node, Node::new_nop(), t_close.josi, self.pos(&t));
         self.stack.push(node);
         self.check_operator();
-        return true;
+        true
     }
 
     /// 値をスタックに載せ、続く演算子があれば読む
@@ -723,7 +714,7 @@ impl Parser {
         }
         if self.cur.eq_kind(TokenKind::True) || self.cur.eq_kind(TokenKind::False) {
             let t = self.cur.next(); // 値
-            let b: bool = if t.value.to_string().eq("真") { true } else { false };
+            let b: bool = t.value.to_string().eq("真");
             let node = Node::new(NodeKind::Bool, NodeValue::B(b), t.josi.clone(), self.pos(&t));
             return self.push_value(node);
         }
@@ -743,7 +734,7 @@ impl Parser {
                 if b {
                     nlist.push(self.stack.pop().unwrap_or(Node::new_nop()));
                 } else {
-                    let err_msg = format!("配列データの初期化でエラー。");
+                    let err_msg = "配列データの初期化でエラー。".to_string();
                     self.context.throw_error(
                         NodeErrorKind::ParserError, NodeErrorLevel::Error,
                         err_msg, self.pos(&t));
@@ -786,7 +777,7 @@ impl Parser {
             arg_nodes.push(n);
         }
         arg_nodes.reverse();
-        if err_msg.ne("") {
+        if !err_msg.is_empty() {
             self.context.throw_error(
                 NodeErrorKind::ParserError, NodeErrorLevel::Error,
                 err_msg, pos);    
@@ -836,11 +827,11 @@ impl Parser {
                     // 変数の参照
                     _ => {
                         info.name = String::from(name);
-                        let var_node = Node::new(
+                        
+                        Node::new(
                             NodeKind::GetVarGlobal,
                             NodeValue::GetVar(info),
-                            word_t.josi.clone(), self.pos(&word_t));
-                        var_node
+                            word_t.josi.clone(), self.pos(&word_t))
                     }
                 }
             },
@@ -877,7 +868,7 @@ impl Parser {
             self.stack.push(node);
         }
         self.check_operator();
-        return true;
+        true
     }
 
     fn check_operator(&mut self) -> bool {
@@ -885,7 +876,7 @@ impl Parser {
         let op_t = self.cur.next();
         let cur_flag = op_t.as_char();
         if !self.check_value_one() {
-            self.throw_error_token(&format!("演算子『{}』の後に値がありません。", op_t.value.to_string()), op_t);
+            self.throw_error_token(&format!("演算子『{}』の後に値がありません。", op_t.value), op_t);
             return false;
         }
         // a [+] (b + c)
@@ -936,7 +927,7 @@ impl Parser {
             self.pos(&op_t)
         );
         self.stack.push(op_node);
-        return true;
+        true
     }
 
     fn read_def_func_arg(&mut self) -> Vec<SysArg> {
@@ -950,7 +941,7 @@ impl Parser {
                 break;
             }
             if !self.cur.eq_kind(TokenKind::Word) {
-                self.throw_error_token(&format!("関数の引数定義は語句が必要です。"), self.cur.peek());
+                self.throw_error_token("関数の引数定義は語句が必要です。", self.cur.peek());
                 break;
             }
             let w = self.cur.next(); // 語句を1つ得る
@@ -958,14 +949,14 @@ impl Parser {
             let mut flag_reg = false;
             for arg in args.iter_mut() {
                 if arg.name == w.value.to_string() {
-                    arg.josi_list.push(w.josi.clone().unwrap_or(String::new()));
+                    arg.josi_list.push(w.josi.clone().unwrap_or_default());
                     flag_reg = true;
                 }
             }
-            if flag_reg == false {
+            if !flag_reg {
                 args.push(SysArg{
                     name: w.value.to_string(), 
-                    josi_list: vec![w.josi.clone().unwrap_or(String::new())]
+                    josi_list: vec![w.josi.clone().unwrap_or_default()]
                 });
             }
         }
@@ -1014,7 +1005,7 @@ impl Parser {
         let mut body_nodes = match self.get_sentence_list() {
             Ok(nodes) => nodes,
             Err(err) => {
-                self.throw_error_token(&format!("関数『{}』の定義でエラー。{}", name_t.value.to_string(), err), def_t);
+                self.throw_error_token(&format!("関数『{}』の定義でエラー。{}", name_t.value, err), def_t);
                 return None;
             },               
         };
@@ -1049,7 +1040,7 @@ impl Parser {
 pub fn tokenize_test(code: &str) -> Vec<Token> {
     let fileno = 0;
     let mut tokenizer = Tokenizer::new(code, 0, fileno);
-    return tokenizer.tokenize()
+    tokenizer.tokenize()
 }
 
 #[cfg(test)]

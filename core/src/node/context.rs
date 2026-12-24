@@ -22,6 +22,12 @@ pub struct NodeContext {
     pub print_fn: Option<fn(&str)>,
 }
 
+impl Default for NodeContext {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl NodeContext {
     pub fn new() -> Self {
         NodeContext {
@@ -72,7 +78,7 @@ impl NodeContext {
     pub fn get_error_str(&self) -> String {
         let mut res = String::new();
         for e in self.errors.iter() {
-            res.push_str(&format!("{}\n", e.to_string()));
+            res.push_str(&format!("{}\n", e));
         }
         res
     }
@@ -81,10 +87,7 @@ impl NodeContext {
         let err = NodeError::new(kind, level, msg, pos.row, pos.col, filename);
         // println!("{}", &err.to_string());
         self.errors.push(err);
-        match level {
-            NodeErrorLevel::Error => self.error_count += 1,
-            _ => {},
-        }
+        if let NodeErrorLevel::Error = level { self.error_count += 1 }
     }
     pub fn throw_runtime_error(&mut self, msg: String, pos: NodePos) {
         self.throw_error(NodeErrorKind::RuntimeError, NodeErrorLevel::Error, msg, pos);
@@ -98,9 +101,9 @@ impl NodeContext {
             // local
             let local: &NodeScope = self.scopes.scopes.last().unwrap();
             if local.var_values.len() > info.no {
-                return Some(local.var_values[info.no].clone())
+                Some(local.var_values[info.no].clone())
             } else {
-                return None;
+                None
             }
         } else {
             // system or global 

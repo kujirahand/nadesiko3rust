@@ -22,6 +22,20 @@ pub struct NodeError {
     pub filename: String,
 }
 
+impl std::fmt::Display for NodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let kind_str = match self.kind {
+            NodeErrorKind::ParserError => "構文解析",
+            NodeErrorKind::RuntimeError => "実行時"
+        };
+        let level_str = match self.level {
+            NodeErrorLevel::Error => "エラー",
+            NodeErrorLevel::Warning => "の警告",
+            NodeErrorLevel::Hint => "ヒント",
+        };
+        write!(f, "[{}{}]({}:{}:{}) {}", kind_str, level_str, self.filename, self.lineno, self.colno, self.message)
+    }
+}
 impl NodeError {
     pub fn new(kind: NodeErrorKind, level: NodeErrorLevel, message: String, lineno: i32, colno: i32, filename: String) -> NodeError {
         Self {
@@ -33,16 +47,4 @@ impl NodeError {
             filename,
         }
     }
-    pub fn to_string(&self) -> String {
-        let kind_str = match self.kind {
-            NodeErrorKind::ParserError => "構文解析",
-            NodeErrorKind::RuntimeError => "実行時"
-        };
-        let level_str = match self.level {
-            NodeErrorLevel::Error => "エラー",
-            NodeErrorLevel::Warning => "の警告",
-            NodeErrorLevel::Hint => "ヒント",
-        };
-        format!("[{}{}]({}:{}:{}) {}", kind_str, level_str, self.filename, self.lineno, self.colno, self.message)
-    } 
 }

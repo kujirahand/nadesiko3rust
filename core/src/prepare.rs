@@ -89,7 +89,7 @@ pub fn convert(src: &str, fileno: i32) -> String {
         };
         result.push(cc);
     }
-    return result;
+    result
 }
 
 #[cfg(test)]

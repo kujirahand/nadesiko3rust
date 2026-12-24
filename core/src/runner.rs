@@ -25,9 +25,9 @@ pub fn run_node(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
                 Err(_) => return None,
             };
         },
-        NodeKind::If => match run_if(ctx, cur) { Some(v) => result = v, None => {}},
-        NodeKind::Kai => match run_kai(ctx, cur) { Some(v) => result = v, None => {}},
-        NodeKind::For => match run_for(ctx, cur) { Some(v) => result = v, None => {}},
+        NodeKind::If => if let Some(v) = run_if(ctx, cur) { result = v },
+        NodeKind::Kai => if let Some(v) = run_kai(ctx, cur) { result = v },
+        NodeKind::For => if let Some(v) = run_for(ctx, cur) { result = v },
         NodeKind::Break => { ctx.try_break = Some(ctx.callstack_level) },
         NodeKind::Continue => { ctx.try_continue = Some(ctx.callstack_level) },
         NodeKind::Return => result = run_return(ctx, cur),
@@ -50,7 +50,7 @@ pub fn run_nodes(ctx: &mut NodeContext, nodes: &[Node]) -> Result<NodeValue, Str
             return Ok(NodeValue::Empty);
         }
         if ctx.debug_mode {
-            println!("[RUN:{:2}] {}{}", cur.pos.start, indent_str(ctx.callstack_level-1), cur.to_string());
+            println!("[RUN:{:2}] {}{}", cur.pos.start, indent_str(ctx.callstack_level-1), cur);
         }
         if let Some(v) = run_node(ctx, cur) { result = v; }
     }
@@ -90,17 +90,14 @@ pub fn run_for(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
     let kara_node = &nodes[1];
     let made_node = &nodes[2];
     let body_node = &nodes[3];
-    let kara_v = run_node(ctx, &kara_node).unwrap_or(NodeValue::Empty);
-    let made_v = run_node(ctx, &made_node).unwrap_or(NodeValue::Empty);
+    let kara_v = run_node(ctx, kara_node).unwrap_or(NodeValue::Empty);
+    let made_v = run_node(ctx, made_node).unwrap_or(NodeValue::Empty);
     let mut result = None;
     for i in kara_v.to_int(0)..=made_v.to_int(0) {
         if loop_node.kind == NodeKind::GetVarGlobal {
-            match &loop_node.value {
-                NodeValue::GetVar(info) => {
-                    let name: String = info.name.clone();
-                    ctx.scopes.set_value_local_scope(&name, NodeValue::I(i));
-                },
-                _ => {},
+            if let NodeValue::GetVar(info) = &loop_node.value {
+                let name: String = info.name.clone();
+                ctx.scopes.set_value_local_scope(&name, NodeValue::I(i));
             }
         }
         result = run_node(ctx, body_node);
@@ -220,20 +217,17 @@ fn run_call_userfunc(ctx: &mut NodeContext, node: &Node) -> NodeValue {
     ctx.scopes.push_local(scope);
     let tmp_return_level = ctx.return_level;
     ctx.return_level = ctx.callstack_level;
-    match func_value {
-        NodeValue::CallFunc(name, _no, nodes) => {
-            // println!("@@@CALL:{}", nodes_to_string(&nodes, "\n"));
-            match run_nodes(ctx, &nodes) {
-                Ok(v) => v,
-                Err(e) => {
-                    ctx.throw_runtime_error(format!("『{}』の呼び出しでエラー。{}", name, e), node.pos);
-                    NodeValue::Empty
-                }
-            };
-        },
-        _ => {},    
+    if let NodeValue::CallFunc(name, _no, nodes) = func_value {
+        // println!("@@@CALL:{}", nodes_to_string(&nodes, "\n"));
+        match run_nodes(ctx, &nodes) {
+            Ok(v) => v,
+            Err(e) => {
+                ctx.throw_runtime_error(format!("『{}』の呼び出しでエラー。{}", name, e), node.pos);
+                NodeValue::Empty
+            }
+        };
     };
-    let func_scope = ctx.scopes.pop_local().unwrap_or(NodeScope::new());
+    let func_scope = ctx.scopes.pop_local().unwrap_or_default();
     if let Some(_level) = ctx.try_return {
         ctx.try_return = None;
     }
@@ -264,9 +258,9 @@ fn run_get_var(ctx: &mut NodeContext, node: &Node) -> Option<NodeValue> {
         NodeValue::GetVar(ref var_info) => var_info,
         _ => return None,
     };
-    let v = ctx.get_var_value(var_info);
+    
     // println!("- get {:?} = {:?}", var_info, v);
-    return v;
+    ctx.get_var_value(var_info)
 }
 
 fn run_operator(ctx: &mut NodeContext, node: &Node) -> NodeValue {
@@ -303,17 +297,11 @@ fn run_operator(ctx: &mut NodeContext, node: &Node) -> NodeValue {
 
 fn run_array_create(ctx: &mut NodeContext, node: &Node) -> NodeValue {
     let mut val_array: Vec<NodeValue> = vec![];
-    match &node.value {
-        NodeValue::NodeList(nlist) => {
-            for node in nlist.iter() {
-                let opt_val = run_node(ctx, node);
-                match opt_val {
-                    Some(val) => val_array.push(val),
-                    None => {},
-                }
-            }
-        },
-        _ => {}
+    if let NodeValue::NodeList(nlist) = &node.value {
+        for node in nlist.iter() {
+            let opt_val = run_node(ctx, node);
+            if let Some(val) = opt_val { val_array.push(val) }
+        }
     }
     NodeValue::A(val_array)
 }
@@ -340,9 +328,8 @@ fn run_array_let(ctx: &mut NodeContext, node: &Node) -> NodeValue {
             }
         };
         // インデックスを得る
-        let mut index_no = 0;
-        let index_vec: &Vec<Node> = &param_let.index_node;
-        for index_node in index_vec.iter() {
+        let index_vec: &[Node] = &param_let.index_node;
+        for (index_no, index_node) in index_vec.iter().enumerate() {
             let index = match run_node(ctx, index_node) {
                 Some(v) => v.to_int(0),
                 None => {
@@ -352,7 +339,6 @@ fn run_array_let(ctx: &mut NodeContext, node: &Node) -> NodeValue {
                 }
             };
             index_list.push(index as usize);
-            index_no += 1;
         }
     }
     {
@@ -371,7 +357,7 @@ fn run_array_let(ctx: &mut NodeContext, node: &Node) -> NodeValue {
             let index = *index_p;
             // last?
             if i == index_list.len() - 1 {
-                if !var.set_array_index(index as usize, let_value) {
+                if !var.set_array_index(index, let_value) {
                     let msg = format!("配列変数『{}』の代入に失敗しました。", name);
                     ctx.throw_runtime_error(msg, node.pos);
                     return NodeValue::Empty;
@@ -394,43 +380,40 @@ fn run_array_let(ctx: &mut NodeContext, node: &Node) -> NodeValue {
 
 fn run_array_ref(ctx: &mut NodeContext, node: &Node) -> NodeValue {
     let mut val: NodeValue = NodeValue::Empty;
-    match &node.value {
-        NodeValue::NodeList(nlist) => {
-            // 先頭が変数、残りが添字
-            let (val_node, index_nodes) = match nlist.split_first() {
-                Some(v) => v,
-                None => return NodeValue::Empty,
-            };
-            let val_opt = run_node(ctx, val_node);
-            match val_opt {
-                Some(v) => val = v,
+    if let NodeValue::NodeList(nlist) = &node.value {
+        // 先頭が変数、残りが添字
+        let (val_node, index_nodes) = match nlist.split_first() {
+            Some(v) => v,
+            None => return NodeValue::Empty,
+        };
+        let val_opt = run_node(ctx, val_node);
+        match val_opt {
+            Some(v) => val = v,
+            None => {
+                let msg = "配列参照のエラー".to_string();
+                ctx.throw_runtime_error(msg, node.pos);
+                return NodeValue::Empty
+            }
+        }
+        // println!("@@@array_ref.var={:?}", val);
+        // indexを得る
+        for index_node in index_nodes.iter() {
+            // println!("for.nlist={:?}", index_node);
+            let index_val_opt = run_node(ctx, index_node);
+            match index_val_opt {
+                Some(index_val) => {
+                    // todo: 配列の範囲エラーをチェックする
+                    // println!("@@@array_ref.index={:?}", index_val);
+                    val = val.get_array_index(index_val.to_int(0) as usize).unwrap_or(NodeValue::Empty);
+                    // println!("@@@array_ref.val={:?}", val);
+                },
                 None => {
-                    let msg = format!("配列参照のエラー");
+                    let msg = "配列参照のエラー".to_string();
                     ctx.throw_runtime_error(msg, node.pos);
                     return NodeValue::Empty
                 }
             }
-            // println!("@@@array_ref.var={:?}", val);
-            // indexを得る
-            for index_node in index_nodes.iter() {
-                // println!("for.nlist={:?}", index_node);
-                let index_val_opt = run_node(ctx, index_node);
-                match index_val_opt {
-                    Some(index_val) => {
-                        // todo: 配列の範囲エラーをチェックする
-                        // println!("@@@array_ref.index={:?}", index_val);
-                        val = val.get_array_index(index_val.to_int(0) as usize).unwrap_or(NodeValue::Empty);
-                        // println!("@@@array_ref.val={:?}", val);
-                    },
-                    None => {
-                        let msg = format!("配列参照のエラー");
-                        ctx.throw_runtime_error(msg, node.pos);
-                        return NodeValue::Empty
-                    }
-                }
-            }
-        },
-        _ => {}
+        }
     }
     val
 }

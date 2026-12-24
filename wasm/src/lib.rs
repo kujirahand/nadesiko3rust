@@ -75,7 +75,7 @@ mod wasm {
         let result = nako3_run(&mut ctx, code);
         match result {
             Ok(v) => v.to_string(),
-            Err(e) => format!("!!{}", e.to_string()),
+            Err(e) => format!("!!{}", e),
         }
     }
     #[wasm_bindgen]
@@ -84,7 +84,7 @@ mod wasm {
         let result = nako3_run(&mut ctx, code);
         match result {
             Ok(_) => ctx.print_log.clone(),
-            Err(e) => format!("!!{}", e.to_string()),
+            Err(e) => format!("!!{}", e),
         }
     }
 }

@@ -43,12 +43,12 @@ pub fn register(ctx: &mut NodeContext) {
     ctx.add_sysconst("波カッコ", NodeValue::from_str("{"));
     ctx.add_sysconst("波カッコ閉", NodeValue::from_str("}"));
     ctx.add_sysconst("空", NodeValue::from_str(""));
-    ctx.add_sysconst("PI", NodeValue::F(3.141592653589793));
+    ctx.add_sysconst("PI", NodeValue::F(std::f64::consts::PI));
 }
 
 /// なでしこのシステム関数で画面表示
 pub fn sys_print(ctx: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let s = if args.len() > 0 { args[0].to_string() } else { String::from("<表示内容がありません>") };
+    let s = if !args.is_empty() { args[0].to_string() } else { String::from("<表示内容がありません>") };
     ctx.println(&s);
     Some(NodeValue::S(s))
 } 
@@ -74,7 +74,7 @@ fn sys_pow(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     match (a, b) {
         (NodeValue::I(av), NodeValue::I(bv)) => { Some(NodeValue::I(av.pow(*bv as u32))) },
         (NodeValue::F(av), NodeValue::I(bv)) => { Some(NodeValue::F(av.powi(*bv as i32))) },
-        (_, _) => return Some(NodeValue::F(a.to_float(0.0).powf(b.to_float(1.0)))),
+        (_, _) => Some(NodeValue::F(a.to_float(0.0).powf(b.to_float(1.0)))),
     }
 }
 fn sys_pow2(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
@@ -82,7 +82,7 @@ fn sys_pow2(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     match a {
         NodeValue::I(av) => { Some(NodeValue::I(av.pow(2))) },
         NodeValue::F(av) => { Some(NodeValue::F(av.powi(2))) },
-        _ => return Some(NodeValue::F(a.to_float(0.0).powi(2))),
+        _ => Some(NodeValue::F(a.to_float(0.0).powi(2))),
     }
 }
 fn sys_gt(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
