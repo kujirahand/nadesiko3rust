@@ -54,34 +54,19 @@ pub fn sys_print(ctx: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValu
 } 
 
 fn sys_add(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_plus(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_plus(&args[0], &args[1]))
 }
 fn sys_sub(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_minus(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_minus(&args[0], &args[1]))
 }
 fn sys_mul(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_mul(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_mul(&args[0], &args[1]))
 }
 fn sys_div(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_div(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_div(&args[0], &args[1]))
 }
 fn sys_mod(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_mod(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_mod(&args[0], &args[1]))
 }
 fn sys_pow(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     let a = &args[0];
@@ -101,34 +86,19 @@ fn sys_pow2(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     }
 }
 fn sys_gt(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_gt(a, b);
-    Some(res)
+    Some(NodeValue::calc_gt(&args[0], &args[1]))
 }
 fn sys_gteq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_gteq(a, b);
-    Some(res)
+    Some(NodeValue::calc_gteq(&args[0], &args[1]))
 }
 fn sys_lt(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_lt(a, b);
-    Some(res)
+    Some(NodeValue::calc_lt(&args[0], &args[1]))
 }
 fn sys_lteq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_lteq(a, b);
-    Some(res)
+    Some(NodeValue::calc_lteq(&args[0], &args[1]))
 }
 fn sys_eq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_eq(a, b);
-    Some(res)
+    Some(NodeValue::calc_eq(&args[0], &args[1]))
 }
 fn sys_typeof(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     let a = &args[0];

@@ -157,36 +157,22 @@ impl Node {
     }
 }
 
-pub fn nodes_to_string(nodes: &Vec<Node>, delimiter: &str) -> String {
-    let mut r = String::new();
-    for (i, node) in nodes.iter().enumerate() {
-        if delimiter.eq("\n") {
-            let line = format!("S{}: {}", node.pos.start , &node.to_string());
-            r.push_str(&line);
-        } else {
-            let line = format!("{}", &node.to_string());
-            r.push_str(&line);
-        }
-        if i != (nodes.len() - 1) {
-            r.push_str(delimiter);
-        }
-    }
-    r
+pub fn nodes_to_string(nodes: &[Node], delimiter: &str) -> String {
+    join_nodes(nodes, delimiter, |node| format!("S{}: ", node.pos.start))
 }
 
-pub fn nodes_to_string_lineno(nodes: &Vec<Node>, delimiter: &str) -> String {
-    let mut r = String::new();
-    for (i, node) in nodes.iter().enumerate() {
-        if delimiter.eq("\n") {
-            let line = format!("L{}: {}", node.pos.row , &node.to_string());
-            r.push_str(&line);
+pub fn nodes_to_string_lineno(nodes: &[Node], delimiter: &str) -> String {
+    join_nodes(nodes, delimiter, |node| format!("L{}: ", node.pos.row))
+}
+
+/// ノードを連結する。改行区切りの時だけ各行の先頭に位置情報を付ける
+fn join_nodes(nodes: &[Node], delimiter: &str, line_head: impl Fn(&Node) -> String) -> String {
+    let lines: Vec<String> = nodes.iter().map(|node| {
+        if delimiter == "\n" {
+            format!("{}{}", line_head(node), node.to_string())
         } else {
-            let line = format!("{}", &node.to_string());
-            r.push_str(&line);
+            node.to_string()
         }
-        if i != (nodes.len() - 1) {
-            r.push_str(delimiter);
-        }
-    }
-    r
+    }).collect();
+    lines.join(delimiter)
 }

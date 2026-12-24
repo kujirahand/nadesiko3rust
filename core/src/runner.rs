@@ -20,7 +20,7 @@ pub fn run_node(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
         NodeKind::CallSysFunc => result = run_call_sysfunc(ctx, cur),
         NodeKind::CallUserFunc => result = run_call_userfunc(ctx, cur),
         NodeKind::NodeList => {
-            result = match run_nodes(ctx, &cur.value.to_nodes()) {
+            result = match run_nodes(ctx, cur.value.as_nodes()) {
                 Ok(value) => value,
                 Err(_) => return None,
             };
@@ -39,22 +39,20 @@ pub fn run_node(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
     Some(result)
 }
 
-pub fn run_nodes(ctx: &mut NodeContext, nodes: &Vec<Node>) -> Result<NodeValue, String> {
+pub fn run_nodes(ctx: &mut NodeContext, nodes: &[Node]) -> Result<NodeValue, String> {
     ctx.callstack_level += 1;
-    let nodes_len = nodes.len();
     let mut result = NodeValue::Empty;
-    let mut index = 0;
-    while index < nodes_len {
+    for cur in nodes {
         if ctx.has_error() { ctx.callstack_level -= 1; return Err(ctx.get_error_str()); }
-        if ctx.try_continue != None { ctx.callstack_level -= 1; return Ok(NodeValue::Empty); }
-        if ctx.try_break != None { ctx.callstack_level -= 1; return Ok(NodeValue::Empty); }
-        if ctx.try_return != None { ctx.callstack_level -= 1; return Ok(NodeValue::Empty); }
-        let cur:&Node = &nodes[index];
+        // 「抜ける」「続ける」「戻る」の途中なら残りを実行しない
+        if ctx.try_continue.is_some() || ctx.try_break.is_some() || ctx.try_return.is_some() {
+            ctx.callstack_level -= 1;
+            return Ok(NodeValue::Empty);
+        }
         if ctx.debug_mode {
             println!("[RUN:{:2}] {}{}", cur.pos.start, indent_str(ctx.callstack_level-1), cur.to_string());
         }
         if let Some(v) = run_node(ctx, cur) { result = v; }
-        index += 1;
     }
     ctx.callstack_level -= 1;
     Ok(result)
@@ -76,8 +74,18 @@ pub fn run_return(ctx: &mut NodeContext, cur: &Node) -> NodeValue {
     }
 }
 
+/// 繰り返しの本体を実行した後で「抜ける」「続ける」「戻る」を処理する。繰り返しを終えるべきならtrueを返す
+fn should_exit_loop(ctx: &mut NodeContext) -> bool {
+    // 抜けるの処理
+    if ctx.try_break.take().is_some() { return true; }
+    // 続けるの処理
+    if ctx.try_continue.take().is_some() { return false; }
+    // 戻るの処理 (try_returnは関数呼び出し側で解除する)
+    ctx.try_return.is_some()
+}
+
 pub fn run_for(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
-    let nodes = cur.value.to_nodes();
+    let nodes = cur.value.as_nodes();
     let loop_node = &nodes[0];
     let kara_node = &nodes[1];
     let made_node = &nodes[2];
@@ -96,26 +104,13 @@ pub fn run_for(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
             }
         }
         result = run_node(ctx, body_node);
-        // 抜けるの処理
-        if ctx.try_break != None {
-            ctx.try_break = None;
-            break;
-        }
-        // 続けるの処理
-        if ctx.try_continue != None {
-            ctx.try_continue = None;
-            continue;
-        }
-        // 戻るの処理
-        if ctx.try_return != None {
-            break;
-        }
+        if should_exit_loop(ctx) { break; }
     }
     result
 }
 
 pub fn run_kai(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
-    let nodes = cur.value.to_nodes();
+    let nodes = cur.value.as_nodes();
     let kaisu_node = &nodes[0];
     let body_node = &nodes[1];
     let kaisu = run_node(ctx, kaisu_node).unwrap_or(NodeValue::I(0));
@@ -123,26 +118,13 @@ pub fn run_kai(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
     for i in 0..kaisu.to_int(0) {
         ctx.scopes.set_value(1, "回数", NodeValue::I(i + 1));
         result = run_node(ctx, body_node);
-        // 抜けるの処理
-        if ctx.try_break != None {
-            ctx.try_break = None;
-            break;
-        }
-        // 続けるの処理
-        if ctx.try_continue != None {
-            ctx.try_continue = None;
-            continue;
-        }
-        // 戻るの処理
-        if ctx.try_return != None {
-            break;
-        }
+        if should_exit_loop(ctx) { break; }
     }
     result
 }
 
 pub fn run_if(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
-    let nodes = cur.value.to_nodes();
+    let nodes = cur.value.as_nodes();
     let cond: &Node = &nodes[0];
     let true_node: &Node = &nodes[1];
     let false_node: &Node = &nodes[2];
@@ -163,7 +145,7 @@ fn run_call_sysfunc(ctx: &mut NodeContext, node: &Node) -> NodeValue {
     let func_no = match &node.value {
         NodeValue::CallFunc(func_name, no, nodes) => {
             for n in nodes.iter() {
-                let v = match run_nodes(ctx, &vec![n.clone()]) {
+                let v = match run_nodes(ctx, std::slice::from_ref(n)) {
                     Ok(v) => v,
                     Err(err) => {
                         ctx.throw_error(
@@ -220,7 +202,7 @@ fn run_call_userfunc(ctx: &mut NodeContext, node: &Node) -> NodeValue {
     let mut scope = NodeScope::new();
     // 関数の引数を得る
     for (i, n) in arg_nodes.iter().enumerate() {
-        match run_nodes(ctx, &vec![n.clone()]) {
+        match run_nodes(ctx, std::slice::from_ref(n)) {
             Ok(val) => {
                 let name = &func_args[i].name;
                 scope.set_var(name, val);
@@ -292,8 +274,8 @@ fn run_operator(ctx: &mut NodeContext, node: &Node) -> NodeValue {
         NodeValue::Operator(op) => op,
         _ => return NodeValue::Empty,
     };
-    let right = run_nodes(ctx, &vec![op.nodes[1].clone()]).unwrap_or(NodeValue::Empty);
-    let left = run_nodes(ctx, &vec![op.nodes[0].clone()]).unwrap_or(NodeValue::Empty);
+    let right = run_nodes(ctx, &op.nodes[1..=1]).unwrap_or(NodeValue::Empty);
+    let left = run_nodes(ctx, &op.nodes[0..=0]).unwrap_or(NodeValue::Empty);
     match op.flag {
         '(' => left,
         '!' => NodeValue::B(!left.to_bool()),
@@ -414,10 +396,12 @@ fn run_array_ref(ctx: &mut NodeContext, node: &Node) -> NodeValue {
     let mut val: NodeValue = NodeValue::Empty;
     match &node.value {
         NodeValue::NodeList(nlist) => {
-            let mut nlist2 = nlist.clone();
-            // 変数を得る
-            let val_node = nlist2.remove(0);
-            let val_opt = run_node(ctx, &val_node);
+            // 先頭が変数、残りが添字
+            let (val_node, index_nodes) = match nlist.split_first() {
+                Some(v) => v,
+                None => return NodeValue::Empty,
+            };
+            let val_opt = run_node(ctx, val_node);
             match val_opt {
                 Some(v) => val = v,
                 None => {
@@ -428,7 +412,7 @@ fn run_array_ref(ctx: &mut NodeContext, node: &Node) -> NodeValue {
             }
             // println!("@@@array_ref.var={:?}", val);
             // indexを得る
-            for index_node in nlist2.iter() {
+            for index_node in index_nodes.iter() {
                 // println!("for.nlist={:?}", index_node);
                 let index_val_opt = run_node(ctx, index_node);
                 match index_val_opt {
@@ -516,23 +500,22 @@ pub fn eval_context(ctx: &mut NodeContext, code: &str) -> Result<NodeValue,Strin
     }
 }
 
-pub fn eval_str(code: &str) -> String {
-    match eval(code, RunOption::normal()) {
+/// 結果を文字列にする。エラーなら先頭に「!!」を付ける
+fn eval_to_string(code: &str, options: RunOption) -> String {
+    match eval(code, options) {
         Ok(v) => v.to_string(),
         Err(e) => format!("!!{}", e),
     }
+}
+
+pub fn eval_str(code: &str) -> String {
+    eval_to_string(code, RunOption::normal())
 }
 pub fn eval_simple_str(code: &str) -> String {
-    match eval(code, RunOption::simple()) {
-        Ok(v) => v.to_string(),
-        Err(e) => format!("!!{}", e),
-    }
+    eval_to_string(code, RunOption::simple())
 }
 pub fn eval_print_str(code: &str) -> String {
-    match eval(code, RunOption::print_log()) {
-        Ok(v) => v.to_string(),
-        Err(e) => format!("!!{}", e),
-    }
+    eval_to_string(code, RunOption::print_log())
 }
 
 pub fn indent_str(num: usize) -> String {

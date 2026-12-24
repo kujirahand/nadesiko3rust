@@ -223,6 +223,31 @@ impl Parser {
         None
     }
 
+    /// 「ここから」や改行を読み飛ばす。どちらもなければ単文なのでtrueを返す
+    fn skip_block_begin(&mut self) -> bool {
+        let mut single_sentence = true;
+        for kind in [TokenKind::BlockBegin, TokenKind::Eol] {
+            if self.cur.eq_kind(kind) {
+                single_sentence = false;
+                self.cur.next();
+            }
+        }
+        single_sentence
+    }
+
+    /// 繰り返しの本体(単文、または「ここまで」で終わる複文)を読む
+    fn read_loop_body(&mut self) -> Option<Vec<Node>> {
+        self.skip_comma_comment();
+        if self.skip_block_begin() {
+            return Some(vec![self.sentence().unwrap_or(Node::new_nop())]);
+        }
+        let nodes = self.get_sentence_list().ok()?;
+        if self.cur.eq_kind(TokenKind::BlockEnd) {
+            self.cur.next(); // skip ここまで
+        }
+        Some(nodes)
+    }
+
     fn check_for(&mut self) -> Option<Node> {
         let kai_t = self.cur.next(); // skip 繰り返す
         
@@ -236,33 +261,7 @@ impl Parser {
         };
 
         // 繰り返す内容
-        self.skip_comma_comment();
-        let mut single_sentence = true;
-        if self.cur.eq_kind(TokenKind::BlockBegin) {
-            single_sentence = false;
-            self.cur.next(); // ここから
-        }
-        if self.cur.eq_kind(TokenKind::Eol) {
-            single_sentence = false;
-            self.cur.next(); // LF
-        }
-        // 内容を取得
-        let mut body_nodes = vec![];
-        if single_sentence {
-            let node = match self.sentence() {
-                Some(node) => node,
-                None => Node::new_nop(),
-            };
-            body_nodes.push(node);
-        } else {
-            body_nodes = match self.get_sentence_list() {
-                Ok(nodes) => nodes,
-                Err(_) => return None,
-            };
-            if self.cur.eq_kind(TokenKind::BlockEnd) {
-                self.cur.next(); // skip ここまで
-            }
-        }
+        let body_nodes = self.read_loop_body()?;
         // Nodeを生成して返す
         let for_node = Node::new(
             NodeKind::For, NodeValue::NodeList(vec![
@@ -280,32 +279,7 @@ impl Parser {
             self.cur.next(); // skip "繰り返す"
         }
         let kaisu_node = self.stack.pop().unwrap_or(Node::new_nop());
-        self.skip_comma_comment();
-        let mut single_sentence = true;
-        if self.cur.eq_kind(TokenKind::BlockBegin) {
-            single_sentence = false;
-            self.cur.next(); // ここから
-        }
-        if self.cur.eq_kind(TokenKind::Eol) {
-            single_sentence = false;
-            self.cur.next(); // LF
-        }
-        let mut body_nodes = vec![];
-        if single_sentence {
-            let node = match self.sentence() {
-                Some(node) => node,
-                None => Node::new_nop(),
-            };
-            body_nodes.push(node);
-        } else {
-            body_nodes = match self.get_sentence_list() {
-                Ok(nodes) => nodes,
-                Err(_) => return None,
-            };
-            if self.cur.eq_kind(TokenKind::BlockEnd) {
-                self.cur.next(); // skip ここまで
-            }
-        }
+        let body_nodes = self.read_loop_body()?;
         let kai_node = Node::new(
             NodeKind::Kai,
             NodeValue::NodeList(vec![
@@ -423,16 +397,8 @@ impl Parser {
         let mut true_nodes: Vec<Node> = vec![];
         let mut false_nodes: Vec<Node> = vec![];
         // 真ブロックの取得 --- 単文か複文か
-        let mut t_single_sentence = true;
+        let t_single_sentence = self.skip_block_begin();
         let mut f_single_sentence = true;
-        if self.cur.eq_kind(TokenKind::BlockBegin) {
-            t_single_sentence = false;
-            self.cur.next(); // skip ここから
-        }
-        if self.cur.eq_kind(TokenKind::Eol) {
-            t_single_sentence = false;
-            self.cur.next(); // skip EOL
-        }
         // 単文の場合
         if t_single_sentence {
             if let Some(node) = self.sentence() {
@@ -726,6 +692,13 @@ impl Parser {
         return true;
     }
 
+    /// 値をスタックに載せ、続く演算子があれば読む
+    fn push_value(&mut self, node: Node) -> bool {
+        self.stack.push(node);
+        self.check_operator();
+        true
+    }
+
     // 値(+演算子)を1つ読む
     fn check_value_one(&mut self) -> bool {
         if self.check_paren() {
@@ -735,32 +708,24 @@ impl Parser {
             let t = self.cur.next();
             let i:isize = t.value.to_string().parse().unwrap_or(0);
             let node = Node::new(NodeKind::Int, NodeValue::I(i), t.josi.clone(), self.pos(&t));
-            self.stack.push(node);
-            self.check_operator();
-            return true;
+            return self.push_value(node);
         }
         if self.cur.eq_kind(TokenKind::Number) {
             let t = self.cur.next();
             let v:f64 = t.value.to_string().parse().unwrap_or(0.0);
             let node = Node::new(NodeKind::Int, NodeValue::F(v), t.josi.clone(), self.pos(&t));
-            self.stack.push(node);
-            self.check_operator();
-            return true;
+            return self.push_value(node);
         }
         if self.cur.eq_kind(TokenKind::String) {
             let t = self.cur.next();
             let node = Node::new(NodeKind::String, NodeValue::S(t.value.to_string()), t.josi.clone(), self.pos(&t));
-            self.stack.push(node);
-            self.check_operator();
-            return true;
+            return self.push_value(node);
         }
         if self.cur.eq_kind(TokenKind::True) || self.cur.eq_kind(TokenKind::False) {
             let t = self.cur.next(); // 値
             let b: bool = if t.value.to_string().eq("真") { true } else { false };
             let node = Node::new(NodeKind::Bool, NodeValue::B(b), t.josi.clone(), self.pos(&t));
-            self.stack.push(node);
-            self.check_operator();
-            return true;
+            return self.push_value(node);
         }
         if self.cur.eq_kind(TokenKind::Word) {
             return self.check_variable();
@@ -855,17 +820,15 @@ impl Parser {
                         match meta.kind {
                             NodeVarKind::SysFunc(args) => {
                                 let nodes = self.read_func_args(&name, args, self.pos(&word_t));
-                                let sys_func_node = Node::new(
-                                    NodeKind::CallSysFunc, NodeValue::CallFunc(name, no, nodes), 
-                                    word_t.josi.clone(), self.pos(&word_t));
-                                sys_func_node
+                                Node::new(
+                                    NodeKind::CallSysFunc, NodeValue::CallFunc(name, no, nodes),
+                                    word_t.josi.clone(), self.pos(&word_t))
                             },
                             NodeVarKind::UserFunc(args) => {
                                 let nodes = self.read_func_args(&name, args, self.pos(&word_t));
-                                let user_func_node = Node::new(
-                                    NodeKind::CallUserFunc, NodeValue::CallFunc(name, no, nodes), 
-                                    word_t.josi.clone(), self.pos(&word_t));
-                                    user_func_node
+                                Node::new(
+                                    NodeKind::CallUserFunc, NodeValue::CallFunc(name, no, nodes),
+                                    word_t.josi.clone(), self.pos(&word_t))
                             },
                             _ => return false,
                         }

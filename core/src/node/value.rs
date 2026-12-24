@@ -78,6 +78,13 @@ impl NodeValue {
             _ => def_value,
         }
     }
+    /// ノード一覧を複製せずに参照する(ノード一覧でなければ空)
+    pub fn as_nodes(&self) -> &[Node] {
+        match self {
+            NodeValue::NodeList(nodes) => nodes,
+            _ => &[],
+        }
+    }
     pub fn to_nodes(&self) -> Vec<Node> {
         match self {
             NodeValue::NodeList(nodes) => return nodes.clone(),
