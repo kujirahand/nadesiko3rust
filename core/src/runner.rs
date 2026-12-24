@@ -452,11 +452,13 @@ pub fn eval(code: &str, options: RunOption) -> Result<NodeValue,String> {
     // 字句解析
     let tokens = tokenizer::tokenize_test(code);
     // 意味解析
-    let mut parser = parser::Parser::new_context(tokens, context.clone());
+    let mut parser = parser::Parser::new_context(tokens, context);
     let nodes = match parser.parse() {
         Ok(nodes) => nodes,
         Err(e) => { return Err(e); }
     };
+    // 構文解析で登録された関数や変数を引き継ぐ
+    context = parser.context;
     // 戻り値として「表示」文のログを返す場合
     if options.return_print_log {
         return match run_nodes(&mut context, &nodes) {
@@ -477,6 +479,8 @@ pub fn eval_context(ctx: &mut NodeContext, code: &str) -> Result<NodeValue,Strin
         Ok(nodes) => nodes,
         Err(e) => { return Err(e); }
     };
+    // 構文解析で登録された関数や変数を引き継ぐ
+    *ctx = parser.context;
     match run_nodes(ctx, &nodes) {
         Ok(_) => Ok(NodeValue::S(String::from(ctx.print_log.trim_end()))),
         Err(e) => Err(e)
@@ -629,6 +633,20 @@ mod test_runner {
     fn test_array_out_of_range() {
         assert_eq!(eval_str("A=[1,2];「[{A[5]}]」を表示。"), "[]");
         assert_eq!(eval_str("A=[1,2];「[{A[0-1]}]」を表示。"), "[]");
+    }
+
+    #[test]
+    fn test_user_func_and_for() {
+        let code = "●加算(AにBを)\n　　A+Bで戻る。\nここまで。\n2に3を加算して表示。";
+        assert_eq!(eval_print_str(code), "5");
+        assert_eq!(eval_print_str("Nを1から3まで繰り返す、Nを表示。"), "1\n2\n3");
+        // コンテキストを指定した場合
+        let mut ctx = NodeContext::new();
+        sys_function::register(&mut ctx);
+        assert_eq!(eval_context(&mut ctx, code).unwrap().to_string(), "5");
+        ctx.print_log.clear();
+        // 続けて実行した時も定義済みの関数を使える
+        assert_eq!(eval_context(&mut ctx, "4に5を加算して表示。").unwrap().to_string(), "9");
     }
 
     #[test]
