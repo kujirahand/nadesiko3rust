@@ -31,6 +31,15 @@ fn scripts_match_expected_output() {
 }
 
 #[test]
+fn eval_option_can_use_cli_functions() {
+    let output = Command::new(env!("CARGO_BIN_EXE_rnako3"))
+        .args(["-e", "0秒待。「ok」を表示"])
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n");
+}
+
+#[test]
 fn eval_option_shows_error() {
     let output = Command::new(env!("CARGO_BIN_EXE_rnako3"))
         .args(["-e", "1 2 3を表示"])

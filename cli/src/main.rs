@@ -52,11 +52,6 @@ fn main() {
         }
         None => String::from("eval"),
     };
-    if eval_mode {
-        let options = if debug_mode { runner::RunOption::simple() } else { runner::RunOption::normal() };
-        if let Err(e) = runner::eval(&src, options) { println!("!!{}", e); }
-        return;
-    }
     if parse_mode { debug_mode = true; }
     compile_and_run(&src, &filename, debug_mode, parse_mode);
 }

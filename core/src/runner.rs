@@ -99,7 +99,7 @@ pub fn run_for(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
         if loop_node.kind == NodeKind::GetVarGlobal {
             if let NodeValue::GetVar(info) = &loop_node.value {
                 let name: String = info.name.clone();
-                ctx.scopes.set_value_local_scope(&name, NodeValue::I(i));
+                ctx.scopes.set_value(info.level, &name, NodeValue::I(i));
             }
         }
         result = run_node(ctx, body_node);
@@ -684,6 +684,26 @@ mod test_runner {
     fn test_surplus_without_newline() {
         assert!(eval_str("1 2 3を表示").starts_with("!!"));
         assert!(eval_str("1 2 3を表示\n").starts_with("!!"));
+    }
+
+    #[test]
+    fn test_if_func_cond() {
+        for (cond, expected) in [("Aが3以上ならば", "真"), ("Aが5以上ならば", "偽"), ("Aが3以下でなければ", "真"), ("Aが4と等しいならば", "真")] {
+            let code = format!("A=4\nもし、{cond}「真」を表示。\n違えば「偽」を表示。");
+            assert_eq!(eval_print_str(&code), expected, "{cond}");
+        }
+    }
+
+    #[test]
+    fn test_declare_without_value() {
+        let code = "●T(Nの)\n変数のA\n変数のC=3\nA=N\n「{A}{C}」を表示\nここまで\n1のT";
+        assert_eq!(eval_print_str(code), "13");
+    }
+
+    #[test]
+    fn test_for_global_var_in_func() {
+        let code = "I=0\n●T(Nの)\nIを1から2まで繰り返す\nIを表示\nここまで\nここまで\n0のT";
+        assert_eq!(eval_print_str(code), "1\n2");
     }
 
     #[test]

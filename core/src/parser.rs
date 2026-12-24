@@ -319,53 +319,35 @@ impl Parser {
             self.throw_error_token("『もし』文で条件式がありません。", mosi_t);
             return None;
         }
+        // 「Aが3以上ならば」のように、「ならば」等の助詞が付くまで続きを読む
+        while self.stack_last_josi().and_then(|j| josi_list::is_josi_mosi(&j)).is_none() {
+            if !self.check_value() { break; }
+        }
         // 条件を確認
         let mut cond1 = self.stack.pop().unwrap_or(Node::new_nop());
         let josi1 = cond1.get_josi_str();
-        match josi_list::is_josi_mosi(&josi1) {
-            Some(active) => {
-                // 「AがBならば」の形なら、AとBがまとめて読まれているので比較式にする
-                let has_subject = self.stack.len() > depth
-                    && (self.stack_last_josi_eq("が") || self.stack_last_josi_eq("は"));
-                if has_subject {
-                    let subject = self.stack.pop().unwrap_or(Node::new_nop());
-                    cond1 = Node::new_operator(
-                        if active {'='} else {'≠'},
-                        subject, cond1, Some(josi1),
-                        self.pos(&mosi_t));
-                } else if !active {
-                    // 否定形にする
-                    cond1 = Node::new_operator(
-                        '!', cond1, Node::new_nop(), Some(josi1),
-                        self.pos(&mosi_t));
-                }
-            },
+        let active = match josi_list::is_josi_mosi(&josi1) {
+            Some(active) => active,
             None => {
-                // 条件が(cond1 が cond2)の場合
-                if josi1.eq("が") || josi1.eq("は") {
-                    if !self.check_value() {
-                        self.throw_error_token("『もし(比較式)ならば』と記述する必要があります。", mosi_t);
-                        return None;
-                    }
-                    let cond2 = self.stack.pop().unwrap_or(Node::new_nop());
-                    let josi2 = cond2.get_josi_str();
-                    match josi_list::is_josi_mosi(&josi2) {
-                        Some(active) => {
-                            cond1 = Node::new_operator(
-                                if active {'='} else {'≠'},
-                                cond1, cond2, Some(josi2),
-                                self.pos(&mosi_t));
-                        },
-                        None => {
-                            self.throw_error_token("『もし(値1)が(値2)ならば』と記述する必要があります。", mosi_t);
-                            return None;
-                        }
-                    }
-                } else {
-                    self.throw_error_token("『もし(比較式)ならば』と記述する必要があります。", mosi_t);
-                    return None;
-                }
+                self.stack.truncate(depth); // 読んだ値を余剰として二重に報告しない
+                self.throw_error_token("『もし(比較式)ならば』と記述する必要があります。", mosi_t);
+                return None;
             }
+        };
+        // 「AがBならば」の形なら、AとBがまとめて読まれているので比較式にする
+        let has_subject = self.stack.len() > depth
+            && (self.stack_last_josi_eq("が") || self.stack_last_josi_eq("は"));
+        if has_subject {
+            let subject = self.stack.pop().unwrap_or(Node::new_nop());
+            cond1 = Node::new_operator(
+                if active {'='} else {'≠'},
+                subject, cond1, Some(josi1),
+                self.pos(&mosi_t));
+        } else if !active {
+            // 否定形にする
+            cond1 = Node::new_operator(
+                '!', cond1, Node::new_nop(), Some(josi1),
+                self.pos(&mosi_t));
         }
         Some(cond1)
     }
@@ -589,7 +571,7 @@ impl Parser {
             self.context.scopes.set_value_local_scope(&word.value.to_string(), NodeValue::Empty);
             if !self.cur.eq_kinds(&[TokenKind::Word, TokenKind::Eq]) {
                 self.cur.next();
-                return None; 
+                return Some(self.new_simple_node(NodeKind::Nop, &dainyu));
             }
         }
         // 配列への代入文か?
