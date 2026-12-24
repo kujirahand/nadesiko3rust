@@ -1,8 +1,9 @@
-/// nvalue.rs
+//! 字句解析で使う値を定義
 
 /// NValue
-#[derive(Debug,Clone,PartialEq)]
+#[derive(Debug,Clone,Default,PartialEq)]
 pub enum NValue {
+    #[default]
     Empty,
     NaN, // Not a Number (for calculation error)
     Int(i64),
@@ -13,6 +14,19 @@ pub enum NValue {
     Blob(Vec<u8>),
 }
 
+impl std::fmt::Display for NValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let s = match &self {
+            NValue::Int(v) => v.to_string(),
+            NValue::Float(v) => v.to_string(),
+            NValue::Bool(v) => v.to_string(),
+            NValue::String(v) => v.clone(),
+            NValue::Array(_v) => String::from("<Array>"),
+            _ => String::from("<Empty>"),
+        };
+        f.write_str(&s)
+    }
+}
 impl NValue {
     /// new NValue
     pub fn new() -> NValue {
@@ -31,6 +45,7 @@ impl NValue {
         NValue::Float(v)
     }
     /// return new String value
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(v: &str) -> NValue {
         NValue::String(String::from(v))
     }
@@ -44,10 +59,7 @@ impl NValue {
     }
     /// check if value is empty
     pub fn is_empty(&self) -> bool {
-        match &self {
-            NValue::Empty => true,
-            _ => false,
-        }
+        matches!(self, NValue::Empty)
     }
     /// convert to int
     pub fn to_int(&self) -> Result<i64, &str> {
@@ -56,22 +68,11 @@ impl NValue {
             NValue::Float(v) => Ok(*v as i64),
             NValue::Bool(v) => Ok(if *v { 1 } else { 0 }),
             NValue::String(v) => {
-                if v.starts_with("0x") { // hex value
-                    match i64::from_str_radix(&v[2..], 16) {
-                        Ok(v) => return Ok(v),
-                        Err(_) => return Err("string could not convert to int"),
-                    }
-                }
-                else if v.starts_with("0o") { // oct value
-                    match i64::from_str_radix(&v[2..], 8) {
-                        Ok(v) => return Ok(v),
-                        Err(_) => return Err("string could not convert to int"),
-                    }
-                }
-                else if v.starts_with("0b") { // binary value
-                    match i64::from_str_radix(&v[2..], 2) {
-                        Ok(v) => return Ok(v),
-                        Err(_) => return Err("string could not convert to int"),
+                // hex / oct / binary value
+                for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
+                    if let Some(digits) = v.strip_prefix(prefix) {
+                        return i64::from_str_radix(digits, radix)
+                            .map_err(|_| "string could not convert to int");
                     }
                 }
                 match v.parse::<i64>() { // decimal value
@@ -117,17 +118,6 @@ impl NValue {
         match &self.to_float() {
             Ok(v) => *v,
             Err(_) => def_value,
-        }
-    }
-    /// convert to string
-    pub fn to_string(&self) -> String {
-        match &self {
-            NValue::Int(v) => v.to_string(),
-            NValue::Float(v) => v.to_string(),
-            NValue::Bool(v) => v.to_string(),
-            NValue::String(v) => v.clone(),
-            NValue::Array(_v) => String::from("<Array>"),
-            _ => String::from("<Empty>"),
         }
     }
     /// convert to bool
@@ -320,11 +310,11 @@ impl NValue {
         match &self {
             NValue::Int(v) => {
                 match &value {
-                    NValue::Int(v2) => NValue::from_int(*v as i64 % *v2 as i64),
-                    NValue::Float(v2) => NValue::from_float(*v as f64 % *v2 as f64),
+                    NValue::Int(v2) => NValue::from_int(*v % *v2),
+                    NValue::Float(v2) => NValue::from_float(*v as f64 % *v2),
                     NValue::String(_) => {
                         match value.to_int() {
-                            Ok(v2) => NValue::from_int(*v as i64 % v2),
+                            Ok(v2) => NValue::from_int(*v % v2),
                             Err(_) => NValue::NaN,
                         }
                     }
@@ -362,13 +352,10 @@ impl NValue {
 
     /// compare char
     pub fn eq_char(&self, ch: char) -> bool {
-        match &self {
-            NValue::String(v) => {
-                if v.len() == 1 {
-                    return v.chars().nth(0).unwrap_or('\0') == ch;
-                }
-            },
-            _ => {},
+        if let NValue::String(v) = &self {
+            if v.len() == 1 {
+                return v.chars().nth(0).unwrap_or('\0') == ch;
+            }
         }
         false
     }
@@ -402,15 +389,15 @@ mod test_runner {
         let a = NValue::from_str("30").to_int_def(0);
         assert_eq!(a, 30);
         // str to float
-        let a = NValue::from_str("3.14").to_float_def(0.0);
-        assert_eq!(a, 3.14);
+        let a = NValue::from_str("2.75").to_float_def(0.0);
+        assert_eq!(a, 2.75);
         // str to bool
         let a = NValue::from_str("0").to_bool();
-        assert_eq!(a, false);
+        assert!(!a);
         let a = NValue::from_str("1").to_bool();
-        assert_eq!(a, true);
+        assert!(a);
         let a = NValue::from_str("-1").to_bool();
-        assert_eq!(a, true);
+        assert!(a);
     }
     #[test]
     fn test_calc() {

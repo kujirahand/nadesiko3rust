@@ -1,6 +1,6 @@
-/// # Nadesiko3 script for Rust
-/// Japanese programming language "Nadesiko"
-/// - <https://github.com/kujirahand/nadesiko3rust>
+//! # Nadesiko3 script for Rust
+//! Japanese programming language "Nadesiko"
+//! - <https://github.com/kujirahand/nadesiko3rust>
 
 mod cli_function;
 
@@ -16,8 +16,8 @@ fn main() {
     let mut runtime = String::from("");
     for (i, arg) in std::env::args().enumerate() {
         if i == 0 { runtime = arg; continue; } // 自分自身
-        if arg.eq("") { continue; }
-        let ch = arg.chars().nth(0).unwrap_or('\0');
+        if arg.is_empty() { continue; }
+        let ch = arg.chars().next().unwrap_or('\0');
         if ch == '-' { // option
             if arg.eq("-d") { debug_mode = true; }
             if arg.eq("-e") { eval_mode = true; }
@@ -32,13 +32,13 @@ fn main() {
             src = arg;
             continue;
         }
-        if filename == None {
+        if filename.is_none() {
             filename = Some(arg);
             continue;
         }
     }
     // 何も指定がなかったとき
-    if filename == None && src.eq("") {
+    if filename.is_none() && src.is_empty() {
         show_usage(); return;
     }
     if debug_mode { println!("=== DEBUG mode({}) ===", runtime); }
@@ -52,11 +52,6 @@ fn main() {
         }
         None => String::from("eval"),
     };
-    if eval_mode {
-        if debug_mode { runner::eval_simple_str(&src); }
-        else { runner::eval_str(&src); }
-        return;
-    }
     if parse_mode { debug_mode = true; }
     compile_and_run(&src, &filename, debug_mode, parse_mode);
 }
@@ -64,7 +59,7 @@ fn main() {
 fn include_file(context: &mut NodeContext, tokens: Vec<token::Token>) -> Vec<token::Token> {
     // 取り込むが使われている？
     let (mut tokens, files) = tokenizer::read_include_files(tokens);
-    if files.len() > 0 {
+    if !files.is_empty() {
         for f in files.iter() {
             // 既に読み込み済みであればスキップ
             if let Some(_no) = context.find_files(f) { continue; }
@@ -116,12 +111,9 @@ fn compile_and_run(src: &str, fname: &str, debug_mode: bool, parse_mode: bool) {
         let g_scope = &parser.context.scopes.scopes[1];
         for (_key, no) in g_scope.var_names.iter() {
             let v: &node::NodeValue = &g_scope.var_values[*no];
-            match v {
-                node::NodeValue::CallFunc(name, _no, nodes) => {
-                    println!("●{}", name);
-                    println!("{}", node::nodes_to_string_lineno(nodes, "\n"));
-                },
-                _ => {},
+            if let node::NodeValue::CallFunc(name, _no, nodes) = v {
+                println!("●{}", name);
+                println!("{}", node::nodes_to_string_lineno(nodes, "\n"));
             }
         }
         println!("--- run ---"); 
@@ -138,20 +130,16 @@ fn compile_and_run(src: &str, fname: &str, debug_mode: bool, parse_mode: bool) {
     // run_nodes
     context = parser.context;
     match runner::run_nodes(&mut context, &nodes) {
-        Ok(v) => if debug_mode { println!(">> {}", v.to_string()); },
+        Ok(v) => if debug_mode { println!(">> {}", v); },
         Err(e) => println!("!!{}", e),
     }
 }
 
 fn show_usage() {
-    println!(
-        "{}\n{}\n{}\n{}\n{}\n{}",
-        "[nadesiko3rust]",
-        "[使い方] > nadesiko3 (options) (filename)",
-        "options:",
-        "  -e, e, eval  ... ソースを直接指定して実行",
-        "  -d, d, debug ... デバッグ情報を表示",
-        "  -p, p, parse ... パースだけして表示",
-    );
+    println!("[nadesiko3rust]");
+    println!("[使い方] > rnako3 (options) (filename)");
+    println!("options:");
+    println!("  -e, e, eval  ... ソースを直接指定して実行");
+    println!("  -d, d, debug ... デバッグ情報を表示");
+    println!("  -p, p, parse ... パースだけして表示");
 }
-

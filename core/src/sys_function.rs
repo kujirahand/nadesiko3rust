@@ -20,7 +20,7 @@ pub fn register(ctx: &mut NodeContext) {
     ctx.add_sysfunc("超", sysargs(&[&["が"], &[""]]), sys_gt);
     ctx.add_sysfunc("未満", sysargs(&[&["が"], &[""]]), sys_lt);
     ctx.add_sysfunc("等", sysargs(&[&["が"], &["と"]]), sys_eq);
-    ctx.add_sysfunc("範囲内", sysargs(&[&["が"], &["から"], &["の", "までの"]]), sys_eq);
+    ctx.add_sysfunc("範囲内", sysargs(&[&["が"], &["から"], &["の", "までの"]]), sys_in_range);
     // 型変換
     ctx.add_sysfunc("TYPEOF", sysargs(&[&["の"]]), sys_typeof);
     ctx.add_sysfunc("変数型確認", sysargs(&[&["の"]]), sys_typeof);
@@ -43,45 +43,30 @@ pub fn register(ctx: &mut NodeContext) {
     ctx.add_sysconst("波カッコ", NodeValue::from_str("{"));
     ctx.add_sysconst("波カッコ閉", NodeValue::from_str("}"));
     ctx.add_sysconst("空", NodeValue::from_str(""));
-    ctx.add_sysconst("PI", NodeValue::F(3.141592653589793));
+    ctx.add_sysconst("PI", NodeValue::F(std::f64::consts::PI));
 }
 
 /// なでしこのシステム関数で画面表示
 pub fn sys_print(ctx: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let s = if args.len() > 0 { args[0].to_string() } else { String::from("<表示内容がありません>") };
+    let s = if !args.is_empty() { args[0].to_string() } else { String::from("<表示内容がありません>") };
     ctx.println(&s);
     Some(NodeValue::S(s))
 } 
 
 fn sys_add(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_plus(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_plus(&args[0], &args[1]))
 }
 fn sys_sub(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_minus(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_minus(&args[0], &args[1]))
 }
 fn sys_mul(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_mul(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_mul(&args[0], &args[1]))
 }
 fn sys_div(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_div(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_div(&args[0], &args[1]))
 }
 fn sys_mod(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_mod(&a, &b);
-    Some(res)
+    Some(NodeValue::calc_mod(&args[0], &args[1]))
 }
 fn sys_pow(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     let a = &args[0];
@@ -89,7 +74,7 @@ fn sys_pow(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     match (a, b) {
         (NodeValue::I(av), NodeValue::I(bv)) => { Some(NodeValue::I(av.pow(*bv as u32))) },
         (NodeValue::F(av), NodeValue::I(bv)) => { Some(NodeValue::F(av.powi(*bv as i32))) },
-        (_, _) => return Some(NodeValue::F(a.to_float(0.0).powf(b.to_float(1.0)))),
+        (_, _) => Some(NodeValue::F(a.to_float(0.0).powf(b.to_float(1.0)))),
     }
 }
 fn sys_pow2(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
@@ -97,38 +82,28 @@ fn sys_pow2(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     match a {
         NodeValue::I(av) => { Some(NodeValue::I(av.pow(2))) },
         NodeValue::F(av) => { Some(NodeValue::F(av.powi(2))) },
-        _ => return Some(NodeValue::F(a.to_float(0.0).powi(2))),
+        _ => Some(NodeValue::F(a.to_float(0.0).powi(2))),
     }
 }
 fn sys_gt(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_gt(a, b);
-    Some(res)
+    Some(NodeValue::calc_gt(&args[0], &args[1]))
 }
 fn sys_gteq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_gteq(a, b);
-    Some(res)
+    Some(NodeValue::calc_gteq(&args[0], &args[1]))
 }
 fn sys_lt(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_lt(a, b);
-    Some(res)
+    Some(NodeValue::calc_lt(&args[0], &args[1]))
 }
 fn sys_lteq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_lteq(a, b);
-    Some(res)
+    Some(NodeValue::calc_lteq(&args[0], &args[1]))
 }
 fn sys_eq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let a = &args[0];
-    let b = &args[1];
-    let res = NodeValue::calc_eq(a, b);
-    Some(res)
+    Some(NodeValue::calc_eq(&args[0], &args[1]))
+}
+fn sys_in_range(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
+    let from = NodeValue::calc_gteq(&args[0], &args[1]);
+    let to = NodeValue::calc_lteq(&args[0], &args[2]);
+    Some(NodeValue::calc_and(&from, &to))
 }
 fn sys_typeof(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     let a = &args[0];

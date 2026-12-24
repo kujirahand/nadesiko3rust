@@ -30,25 +30,26 @@ impl StrCur {
     }
     pub fn peek(&self) -> char {
         if !self.can_read() { return '\0'; }
-        return self.src[self.index];
+        self.src[self.index]
     }
     pub fn peek_in_range(&self, min: char, max: char) -> bool {
         if !self.can_read() { return false; }
         let ch = self.peek();
-        return (min <= ch) && (ch <= max)
+        (min <= ch) && (ch <= max)
     }
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> char {
         if !self.can_read() { return '\0'; }
         let ch = self.src[self.index];
         self.index += 1;
-        return ch;
+        ch
     }
     pub fn seek(&mut self, inc_value: i64) {
         if inc_value > 0 {
             self.index += inc_value as usize;
             if self.index >= self.length { self.index = self.length }
         } else {
-            let iv = inc_value.abs() as usize;
+            let iv = inc_value.unsigned_abs() as usize;
             if self.index < iv {
                 self.index = 0;
             } else {
@@ -63,7 +64,7 @@ impl StrCur {
         (self.index as i32 + self.top_index) as usize
     }
     pub fn get_index_i(&self) -> i32 {
-        (self.index as i32 + self.top_index) as i32
+        self.index as i32 + self.top_index
     }
     pub fn peek_half(&self) -> char {
         let ch = self.peek();
@@ -176,17 +177,17 @@ mod test_prepare {
     fn strcur_test() {
         // 1
         let mut cur = StrCur::from("a//b", 0);
-        assert_eq!(cur.eq_str("a//"), true);
-        assert_eq!(cur.eq_str("ab"), false);
+        assert!(cur.eq_str("a//"));
+        assert!(!cur.eq_str("ab"));
         let ch = cur.next();
         assert_eq!(ch, 'a');
-        assert_eq!(cur.eq_str("//"), true);
+        assert!(cur.eq_str("//"));
         // skip_space
         let mut cur = StrCur::from("a   b", 0);
         assert_eq!(cur.next(), 'a');
         cur.skip_space();
         assert_eq!(cur.next(), 'b');        
-        assert_eq!(cur.can_read(), false);
+        assert!(!cur.can_read());
         // seek
         let mut cur = StrCur::from("012345", 0);
         cur.seek(3);
@@ -194,7 +195,7 @@ mod test_prepare {
         cur.seek(-30);
         assert_eq!(cur.peek(), '0');
         cur.seek(30);
-        assert_eq!(cur.can_read(), false);
+        assert!(!cur.can_read());
     }
     #[test]
     fn get_token_test () {
@@ -203,23 +204,23 @@ mod test_prepare {
         assert_eq!(cur.get_token_tostr(','), "aaa");
         assert_eq!(cur.get_token_tostr(','), "bbb");
         assert_eq!(cur.get_token_tostr(','), "ccc");
-        assert_eq!(cur.can_read(), false);
+        assert!(!cur.can_read());
     }
     #[test]
     fn eq_str_test () {
         let mut cur = StrCur::from("aaa/*bbb*/ccc", 0);
-        assert_eq!(cur.eq_str("aaa"), true);
+        assert!(cur.eq_str("aaa"));
         cur.seek(3);  
-        assert_eq!(cur.eq_str("/*"), true);
+        assert!(cur.eq_str("/*"));
         cur.seek(2);  
-        assert_eq!(cur.eq_str("bbb"), true);
+        assert!(cur.eq_str("bbb"));
         cur.seek(3);
-        assert_eq!(cur.eq_str("*/"), true);
+        assert!(cur.eq_str("*/"));
         cur.seek(2);
-        assert_eq!(cur.eq_str("ccc"), true);
+        assert!(cur.eq_str("ccc"));
         //
         let cur = StrCur::from("あいうえお", 0);
-        assert_eq!(cur.eq_str("あいうえお"), true);
+        assert!(cur.eq_str("あいうえお"));
     }
     #[test]
     fn get_token_str_test () {
@@ -228,18 +229,18 @@ mod test_prepare {
         assert_eq!(cur.get_token_str_tostr("::"), "aaa");
         assert_eq!(cur.get_token_str_tostr("::"), "bbb");
         assert_eq!(cur.get_token_str_tostr("::"), "ccc");
-        assert_eq!(cur.can_read(), false);
+        assert!(!cur.can_read());
         //
         let mut cur = StrCur::from("/*AAA*/BBB", 0);
         assert_eq!(cur.get_token_str_tostr("/*"), "");
         assert_eq!(cur.get_token_str_tostr("*/"), "AAA");
         assert_eq!(cur.get_token_str_tostr("*/"), "BBB");
-        assert_eq!(cur.can_read(), false);
+        assert!(!cur.can_read());
         //
         let mut cur = StrCur::from("//abc\n\n/*fff*/", 0);
         assert_eq!(cur.get_token_str_tostr("/*"), "//abc\n\n");
         assert_eq!(cur.get_token_str_tostr("*/"), "fff");
-        assert_eq!(cur.can_read(), false);
+        assert!(!cur.can_read());
     }
     #[test]
     fn get_str_test () {

@@ -91,7 +91,7 @@ mod test_josi {
     #[test]
     fn is_josi_iminasi_test() {
       let s = String::from("です");
-      assert_eq!(is_josi_iminasi(&s), true);
+      assert!(is_josi_iminasi(&s));
   }
 
 }

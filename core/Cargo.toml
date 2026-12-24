@@ -14,7 +14,3 @@ include = ["src/", "LICENSE", "README.md", "CHANGELOG.md", "COPYRIGHT"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]
-
-[[bin]]
-name = "rnako3"
-path = "src/main.rs"

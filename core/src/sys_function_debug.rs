@@ -11,7 +11,7 @@ pub fn register(ctx: &mut NodeContext) {
 }
 
 fn sys_debug_print(ctx: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
-    let s = if args.len() > 0 { args[0].to_string() } else { String::from("<表示内容がありません>") };
+    let s = if !args.is_empty() { args[0].to_string() } else { String::from("<表示内容がありません>") };
     println!("[DEBUG] {}", s);
     ctx.print_log.push_str(&format!("{}\n", s));
     Some(NodeValue::S(s))
@@ -21,6 +21,6 @@ fn sys_debug_add(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue>
     if args.len() < 2 { return None; }
     let a = &args[0];
     let b = &args[1];
-    let res = NodeValue::calc_plus(&a, &b);
+    let res = NodeValue::calc_plus(a, b);
     Some(res)
 }

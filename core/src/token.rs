@@ -113,7 +113,7 @@ impl Token {
     }
     pub fn as_char(&self) -> char {
         match &self.value {
-            NValue::String(c) => if c.len() > 0 { c.chars().nth(0).unwrap_or('\0') } else { '\0' },
+            NValue::String(c) => if !c.is_empty() { c.chars().nth(0).unwrap_or('\0') } else { '\0' },
             _ => '\0',
         }
     }
@@ -127,16 +127,16 @@ impl std::fmt::Display for Token {
         // 助詞の有無に生じて出力方式を変更する
         let get_value = |t: &Token| -> String {
             match &t.josi {
-                Some(j) => { format!("{}/{}", t.value.to_string(), j) },
-                None    => { format!("{}", t.value.to_string()) },
+                Some(j) => { format!("{}/{}", t.value, j) },
+                None    => { t.value.to_string() },
             }
         };
         let t = &self;
         let s: String = match self.kind {
-            TokenKind::None => format!("None"),
+            TokenKind::None => "None".to_string(),
             TokenKind::Comment => format!("Comment:{}", get_value(t)),
-            TokenKind::Comma => format!(","),
-            TokenKind::Eol => format!("Eol"),
+            TokenKind::Comma => ",".to_string(),
+            TokenKind::Eol => "Eol".to_string(),
             TokenKind::Int => format!("Int:{}", get_value(t)),
             TokenKind::Number => format!("Number:{}", get_value(t)),
             TokenKind::String => format!("String:{}", get_value(t)),
@@ -144,24 +144,24 @@ impl std::fmt::Display for Token {
             TokenKind::Flag => format!("Flag:{}", get_value(t)),
             TokenKind::ParenL => String::from("("),
             TokenKind::ParenR => String::from(")"),
-            TokenKind::Eq => format!("="),
-            TokenKind::NotEq => format!("≠"),
-            TokenKind::Plus => format!("+"),
-            TokenKind::Minus => format!("-"),
-            TokenKind::Mul => format!("*"),
-            TokenKind::Div => format!("/"),
-            TokenKind::Mod => format!("%"),
-            TokenKind::Pow => format!("^"),
-            TokenKind::Gt => format!(">"),
-            TokenKind::GtEq => format!("≧"),
-            TokenKind::Lt => format!("<"),
-            TokenKind::LtEq => format!("≦"),
-            TokenKind::Not => format!("!"),
-            TokenKind::If => format!("もし"),
-            TokenKind::Else => format!("違えば"),
-            TokenKind::Kai => format!("Kai"),
-            TokenKind::BlockBegin => format!("ここから"),
-            TokenKind::BlockEnd => format!("ここまで"),
+            TokenKind::Eq => "=".to_string(),
+            TokenKind::NotEq => "≠".to_string(),
+            TokenKind::Plus => "+".to_string(),
+            TokenKind::Minus => "-".to_string(),
+            TokenKind::Mul => "*".to_string(),
+            TokenKind::Div => "/".to_string(),
+            TokenKind::Mod => "%".to_string(),
+            TokenKind::Pow => "^".to_string(),
+            TokenKind::Gt => ">".to_string(),
+            TokenKind::GtEq => "≧".to_string(),
+            TokenKind::Lt => "<".to_string(),
+            TokenKind::LtEq => "≦".to_string(),
+            TokenKind::Not => "!".to_string(),
+            TokenKind::If => "もし".to_string(),
+            TokenKind::Else => "違えば".to_string(),
+            TokenKind::Kai => "Kai".to_string(),
+            TokenKind::BlockBegin => "ここから".to_string(),
+            TokenKind::BlockEnd => "ここまで".to_string(),
             TokenKind::BracketL => String::from("["),
             TokenKind::BracketR => String::from("]"),
             TokenKind::CurBracketL => String::from("{"),
@@ -191,7 +191,7 @@ pub fn tokens_string(vt: &[Token]) -> String {
         let s = format!("[{}]", tok);
         res.push_str(&s);
     }
-    format!("{}", res)
+    res.to_string()
 }
 
 #[allow(dead_code)]
@@ -201,7 +201,7 @@ pub fn tokens_string_pos(vt: &[Token]) -> String {
         let s = format!("[{}]{}", tok, tok.pos.to_string_se());
         res.push_str(&s);
     }
-    format!("{}", res)
+    res.to_string()
 }
 
 #[allow(dead_code)]
@@ -211,5 +211,5 @@ pub fn tokens_string_lineno(vt: &[Token]) -> String {
         let s = format!("[{}]({})", tok, tok.pos.row);
         res.push_str(&s);
     }
-    format!("{}", res)
+    res.to_string()
 }

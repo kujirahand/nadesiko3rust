@@ -34,18 +34,15 @@ impl Tokenizer {
                 last_is_eq = false;
                 if t.kind == TokenKind::Comma { continue; } // 「Aは,1」のような場合にカンマを飛ばす
             }
-            match &t.josi {
-                Some(j) => {
-                    if j.eq("は") {
-                        let mut t2 = t.clone();
-                        t2.josi = None;
-                        result.push(t2);
-                        result.push(Token::new_char(TokenKind::Eq, '=', t.pos));
-                        last_is_eq = true;
-                        continue;
-                    }    
-                }
-                None => {},
+            if let Some(j) = &t.josi {
+                if j.eq("は") {
+                    let mut t2 = t.clone();
+                    t2.josi = None;
+                    result.push(t2);
+                    result.push(Token::new_char(TokenKind::Eq, '=', t.pos));
+                    last_is_eq = true;
+                    continue;
+                }    
             }
             result.push(t);
         }
@@ -188,11 +185,11 @@ impl Tokenizer {
                 if c == '}' || c == '｝' {
                     last_index = index + 1;
                     let mut toknizer = Tokenizer::new(&code, start, fileno);
-                    toknizer.cur.top_index = (start + last_index as i32) as i32;
+                    toknizer.cur.top_index = start + last_index as i32;
                     let list = toknizer.tokenize();
-                    if list.len() > 0 {
+                    if !list.is_empty() {
                         let pos = list[0].pos;
-                        let end_pos = list[list.len() - 1].pos.clone();
+                        let end_pos = list[list.len() - 1].pos;
                         result.push(Token::new(TokenKind::PlusStr, NValue::from_char('結'), None, pos));
                         result.push(Token::new(TokenKind::ParenL, NValue::from_char('('), None, pos));
                         for t in list.into_iter() {
@@ -202,6 +199,7 @@ impl Tokenizer {
                         result.push(Token::new(TokenKind::PlusStr, NValue::from_char('結'), None, end_pos));
                         is_extract = false;
                     }
+                    code.clear();
                     continue;
                 }
                 code.push(c);
@@ -228,7 +226,7 @@ impl Tokenizer {
     }
 
     /// ソースから行番号を計算する
-    pub fn calc_lineno(&mut self, tokens: &mut Vec<Token>) {
+    pub fn calc_lineno(&mut self, tokens: &mut [Token]) {
         // 行番号を計算する
         let mut lineno = 1;
         let mut col = 1;
@@ -314,8 +312,8 @@ fn read_linecomment(cur: &mut StrCur) -> Token {
     cur.seek(1); // skip "※"
     let rem = cur.get_token_tostr('\n');
     let end = cur.get_index_i();
-    let tok = Token::new(TokenKind::Comment, NValue::String(rem), None, TokenPos::new(start, end, cur.fileno));
-    return tok;
+    
+    Token::new(TokenKind::Comment, NValue::String(rem), None, TokenPos::new(start, end, cur.fileno))
 }
 
 fn read_slash(cur: &mut StrCur) -> Token {
@@ -342,7 +340,7 @@ fn read_slash(cur: &mut StrCur) -> Token {
     let start = cur.get_index_i();
     let flag = cur.next();
     let end = cur.get_index_i();
-    return Token::new_char(TokenKind::Div, flag, TokenPos::new(start, end, cur.fileno));
+    Token::new_char(TokenKind::Div, flag, TokenPos::new(start, end, cur.fileno))
 }
 
 fn read_number(cur: &mut StrCur) -> Token {
@@ -368,7 +366,7 @@ fn read_number(cur: &mut StrCur) -> Token {
     let josi_opt = josi_list::read_josi(cur);
     let end = cur.get_index_i();
     let nv = NValue::from_int(NValue::from_string(num_s).to_int_def(0));
-    return Token::new(TokenKind::Int, nv, josi_opt, TokenPos::new(start, end, cur.fileno));
+    Token::new(TokenKind::Int, nv, josi_opt, TokenPos::new(start, end, cur.fileno))
 }
 
 fn check_special(result: &mut Vec<Token>, cur: &mut StrCur, word: &str, kind: TokenKind, reg_word: &str) -> bool {
@@ -414,10 +412,7 @@ fn read_word(result: &mut Vec<Token>, cur: &mut StrCur) -> bool {
         // 助詞か？
         if kanautils::is_hiragana(c) {
             josi_opt = josi_list::read_josi(cur);
-            match josi_opt {
-                Some(_) => break, // 助詞なら繰り返しを抜ける
-                None => {}, // pass
-            }
+            if josi_opt.is_some() { break; } // 助詞なら繰り返しを抜ける
         }
         // wordになり得る文字か？
         if kanautils::is_word_chars(c) {
@@ -434,7 +429,18 @@ fn read_word(result: &mut Vec<Token>, cur: &mut StrCur) -> bool {
     } else { false };
     // 送りがなをカット
     word = delete_okurigana(word);
-    if word.len() > 0 {
+    // 「B以上」のような語は、オリジナルのなでしこ3と同じく「B」と「以上」に分割する
+    for suffix in ["以上", "以下", "未満", "超"] {
+        let suffix: Vec<char> = suffix.chars().collect();
+        if word.len() > suffix.len() && word.ends_with(&suffix) {
+            let head: String = word.drain(..word.len() - suffix.len()).collect();
+            let kind = reserved_words::check_kind(&head);
+            let end = start + head.chars().count() as i32;
+            result.push(Token::new(kind, NValue::from_string(head), None, TokenPos::new(start, end, cur.fileno)));
+            break;
+        }
+    }
+    if !word.is_empty() {
         // トークンを追加
         let word_s: String = word.iter().collect();
         let kind = reserved_words::check_kind(&word_s);
@@ -508,7 +514,7 @@ pub fn read_include_files(tokens: Vec<Token>) -> (Vec<Token>, Vec<String>) {
                     result.push(file_path.clone());
                     // トークンをコメントに置換
                     let include_comment = format!("!「{}」を取込", file_path);
-                    cur.replace_token(top_index + 0, Token::new_comment(&include_comment, flag_t.pos));
+                    cur.replace_token(top_index, Token::new_comment(&include_comment, flag_t.pos));
                     cur.replace_token(top_index + 1, Token::new_comment("", flag_t.pos));
                     cur.replace_token(top_index + 2, Token::new_comment("", flag_t.pos));
                     continue;
@@ -516,11 +522,7 @@ pub fn read_include_files(tokens: Vec<Token>) -> (Vec<Token>, Vec<String>) {
             }
         }
         // 行頭かどうかを確認
-        if cur.eq_kind(TokenKind::Eol) {
-            flag_line_top = true;
-        } else {
-            flag_line_top = false;
-        }
+        flag_line_top = cur.eq_kind(TokenKind::Eol);
         cur.next();
     }
     (cur.tokens, result)

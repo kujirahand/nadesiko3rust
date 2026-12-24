@@ -7,11 +7,13 @@
 
 ## インストールして利用する方法
 
-Rust/Cargoがインストールされていれば以下のコマンドで最新版をインストールできます。
+Rust/Cargoがインストールされていれば以下のコマンドでコマンドライン版(`rnako3`)の最新版をインストールできます。
 
 ```sh
-cargo install nadesiko3
+cargo install --git https://github.com/kujirahand/nadesiko3rust nadesiko3cli
 ```
+
+なお、`nadesiko3`は言語コアのライブラリで、実行ファイルは含みません。
 
 ## リポジトリからコンパイルする方法
 

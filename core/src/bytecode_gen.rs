@@ -46,6 +46,12 @@ pub struct BytecodeItems {
     pub global_vars: HashMap<String, NodeValue>,
 }
 
+impl Default for BytecodeItems {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BytecodeItems {
     pub fn new() -> Self {
         Self {
@@ -76,17 +82,17 @@ impl BytecodeItems {
     }
 }
 
-pub fn generate(nodes: &Vec<Node>) -> Result<BytecodeItems, String> {
+pub fn generate(nodes: &[Node]) -> Result<BytecodeItems, String> {
     let mut items = BytecodeItems::new();
     generate_nodes(&mut items, nodes);
-    if items.errors.len() > 0 { return Err(items.errors.join("\n")); }
+    if !items.errors.is_empty() { return Err(items.errors.join("\n")); }
     Ok(items)
 }
 
-fn generate_nodes(items: &mut BytecodeItems, nodes: &Vec<Node>) {
+fn generate_nodes(items: &mut BytecodeItems, nodes: &[Node]) {
     for node in nodes.iter() {
         generate_node(items, node);
-        if items.errors.len() > 0 { break; }
+        if !items.errors.is_empty() { break; }
     }
 }
 
