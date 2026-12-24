@@ -53,8 +53,8 @@ fn main() {
         None => String::from("eval"),
     };
     if eval_mode {
-        if debug_mode { runner::eval_simple_str(&src); }
-        else { runner::eval_str(&src); }
+        let options = if debug_mode { runner::RunOption::simple() } else { runner::RunOption::normal() };
+        if let Err(e) = runner::eval(&src, options) { println!("!!{}", e); }
         return;
     }
     if parse_mode { debug_mode = true; }

@@ -98,15 +98,12 @@ impl NodeContext {
     }
     pub fn get_var_value(&self, info: &NodeVarInfo) -> Option<NodeValue> {
         if info.level >= 2 {
-            // local
-            let local: &NodeScope = self.scopes.scopes.last().unwrap();
-            if local.var_values.len() > info.no {
-                Some(local.var_values[info.no].clone())
-            } else {
-                None
-            }
+            // ローカル変数は実行順に登録されるので、番号ではなく名前で引く
+            let local: &NodeScope = self.scopes.scopes.last()?;
+            let no = *local.find_var(&info.name)?;
+            local.var_values.get(no).cloned()
         } else {
-            // system or global 
+            // system or global
             self.scopes.get_var_value(info)
         }
     }

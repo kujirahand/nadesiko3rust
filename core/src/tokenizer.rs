@@ -199,6 +199,7 @@ impl Tokenizer {
                         result.push(Token::new(TokenKind::PlusStr, NValue::from_char('結'), None, end_pos));
                         is_extract = false;
                     }
+                    code.clear();
                     continue;
                 }
                 code.push(c);

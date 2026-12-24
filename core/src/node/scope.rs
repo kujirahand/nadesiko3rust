@@ -106,11 +106,13 @@ impl NodeScopeList {
         None
     }
     pub fn get_var_value_mut(&mut self, info: &NodeVarInfo) -> Option<&mut NodeValue> {
-        let scope: &mut NodeScope = &mut self.scopes[info.level];
-        if scope.var_values.len() > info.no {
-            return scope.var_values.get_mut(info.no);
+        if info.level >= 2 {
+            // ローカル変数は、現在の関数のスコープから名前で引く
+            let local = self.scopes.last_mut()?;
+            let no = *local.find_var(&info.name)?;
+            return local.var_values.get_mut(no);
         }
-        None
+        self.scopes[info.level].var_values.get_mut(info.no)
     }
     pub fn get_var_meta(&self, info: &NodeVarInfo) -> Option<NodeVarMeta> {
         let scope: &NodeScope = &self.scopes[info.level];

@@ -71,6 +71,9 @@ impl Parser {
             }
             old_index = self.cur.index;
         }
+        // 末尾に改行がない場合は、ここで余剰を確認する
+        self.check_surplus();
+        if self.has_error() { return Err(self.get_error_str()); }
         Ok(result)
     }
 
@@ -205,17 +208,22 @@ impl Parser {
                     ));
             }
         }
-        // スタックの余剰があればエラーとして報告する
+        self.check_surplus();
+        None
+    }
+
+    /// スタックの余剰があればエラーとして報告する
+    fn check_surplus(&mut self) {
         if !self.stack.is_empty() {
             let pos: NodePos = self.pos(&self.cur.peek());
             let errmsg = String::from("計算式に次の余剰があります。");
             let args: Vec<String> = self.stack.iter().map(|n| n.to_string()).collect();
             let args_str = args.join(",");
             self.throw_error(format!("{}必要なら式を(式)のようにカッコで囲ってみてください。余剰の値:[{}]", errmsg, args_str), pos);
+            self.stack.clear(); // 同じ余剰を二重に報告しない
         }
-        None
     }
-    
+
     fn check_flag(&mut self) -> Option<Node> {
         if !self.cur.eq_kind(TokenKind::Flag) { return None; }
         let t = self.cur.next(); // flag
@@ -279,6 +287,8 @@ impl Parser {
             self.cur.next(); // skip "繰り返す"
         }
         let kaisu_node = self.stack.pop().unwrap_or(Node::new_nop());
+        // 本文で参照する「回数」を、現在のスコープの変数にする
+        self.context.scopes.set_value_local_scope("回数", NodeValue::Empty);
         let body_nodes = self.read_loop_body()?;
         let kai_node = Node::new(
             NodeKind::Kai,
@@ -304,6 +314,7 @@ impl Parser {
 
     fn check_if_cond(&mut self, mosi_t: Token) -> Option<Node> {
         // 条件式を取得
+        let depth = self.stack.len();
         if !self.check_value() {
             self.throw_error_token("『もし』文で条件式がありません。", mosi_t);
             return None;
@@ -313,7 +324,16 @@ impl Parser {
         let josi1 = cond1.get_josi_str();
         match josi_list::is_josi_mosi(&josi1) {
             Some(active) => {
-                if !active {
+                // 「AがBならば」の形なら、AとBがまとめて読まれているので比較式にする
+                let has_subject = self.stack.len() > depth
+                    && (self.stack_last_josi_eq("が") || self.stack_last_josi_eq("は"));
+                if has_subject {
+                    let subject = self.stack.pop().unwrap_or(Node::new_nop());
+                    cond1 = Node::new_operator(
+                        if active {'='} else {'≠'},
+                        subject, cond1, Some(josi1),
+                        self.pos(&mosi_t));
+                } else if !active {
                     // 否定形にする
                     cond1 = Node::new_operator(
                         '!', cond1, Node::new_nop(), Some(josi1),

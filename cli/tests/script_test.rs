@@ -29,3 +29,12 @@ fn scripts_match_expected_output() {
     assert!(count > 0, "テスト用のスクリプトがありません");
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
+
+#[test]
+fn eval_option_shows_error() {
+    let output = Command::new(env!("CARGO_BIN_EXE_rnako3"))
+        .args(["-e", "1 2 3を表示"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&output.stdout).starts_with("!!"));
+}

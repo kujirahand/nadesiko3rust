@@ -55,6 +55,8 @@ pub fn run_nodes(ctx: &mut NodeContext, nodes: &[Node]) -> Result<NodeValue, Str
         if let Some(v) = run_node(ctx, cur) { result = v; }
     }
     ctx.callstack_level -= 1;
+    // 最後の文で起きたエラーも呼び出し元に返す
+    if ctx.callstack_level == 0 && ctx.has_error() { return Err(ctx.get_error_str()); }
     Ok(result)
 }
 
@@ -113,7 +115,7 @@ pub fn run_kai(ctx: &mut NodeContext, cur: &Node) -> Option<NodeValue> {
     let kaisu = run_node(ctx, kaisu_node).unwrap_or(NodeValue::I(0));
     let mut result = None;
     for i in 0..kaisu.to_int(0) {
-        ctx.scopes.set_value(1, "回数", NodeValue::I(i + 1));
+        ctx.scopes.set_value_local_scope("回数", NodeValue::I(i + 1));
         result = run_node(ctx, body_node);
         if should_exit_loop(ctx) { break; }
     }
@@ -647,6 +649,41 @@ mod test_runner {
         ctx.print_log.clear();
         // 続けて実行した時も定義済みの関数を使える
         assert_eq!(eval_context(&mut ctx, "4に5を加算して表示。").unwrap().to_string(), "9");
+    }
+
+    #[test]
+    fn test_string_ex_multi() {
+        assert_eq!(eval_str("I=1;J=2;「{I}-{J}」を表示"), "1-2");
+    }
+
+    #[test]
+    fn test_local_var() {
+        let code = "●T(Nの)\nもし、N=1ならば\n変数のB=2\nここまで\n変数のC=3\nCを表示\nここまで\n0のT";
+        assert_eq!(eval_print_str(code), "3");
+        let code = "●T(Nの)\n2回\n回数を表示\nここまで\nここまで\n1のT";
+        assert_eq!(eval_print_str(code), "1\n2");
+        // 再帰呼び出しでも、現在の関数のローカル配列に代入する
+        let code = "●T(Nの)\n変数のL=[0]\nL[0]=N\nもし、N=1ならば\n0のT\nここまで\nL[0]を表示\nここまで\n1のT";
+        assert_eq!(eval_print_str(code), "0\n1");
+    }
+
+    #[test]
+    fn test_if_subject() {
+        for (cond, expected) in [("Aが5ならば", "偽"), ("Aが4ならば", "真"), ("Aが5でなければ", "真"), ("Aが4でなければ", "偽")] {
+            let code = format!("A=4\nもし、{cond}「真」を表示。\n違えば「偽」を表示。");
+            assert_eq!(eval_print_str(&code), expected, "{cond}");
+        }
+    }
+
+    #[test]
+    fn test_error_in_last_sentence() {
+        assert!(eval_str("A=5;A[1]=3").starts_with("!!"));
+    }
+
+    #[test]
+    fn test_surplus_without_newline() {
+        assert!(eval_str("1 2 3を表示").starts_with("!!"));
+        assert!(eval_str("1 2 3を表示\n").starts_with("!!"));
     }
 
     #[test]
