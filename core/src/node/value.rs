@@ -95,12 +95,10 @@ impl NodeValue {
             _ => vec![],
         }
     }
+    /// 配列の要素を返す。配列でない場合や範囲外の場合はNoneを返す
     pub fn get_array_index(&self, index: usize) -> Option<NodeValue> {
         match self {
-            NodeValue::A(nlist) => {
-                let v = nlist[index].clone();
-                Some(v)
-            }
+            NodeValue::A(nlist) => nlist.get(index).cloned(),
             _ => None
         }
     }
@@ -181,19 +179,48 @@ impl NodeValue {
     }
     pub fn calc_mod(left: &NodeValue, right: &NodeValue) -> NodeValue {
         match (left, right) {
-            (NodeValue::I(lv), NodeValue::I(rv)) => NodeValue::I(*lv % *rv),
+            (NodeValue::I(lv), NodeValue::I(rv)) => Self::int_mod(*lv, *rv),
             (NodeValue::I(lv), NodeValue::F(rv)) => NodeValue::F((*lv as f64) % *rv),
             (NodeValue::F(lv), NodeValue::I(rv)) => NodeValue::F(*lv % *rv as f64),
             (NodeValue::F(lv), NodeValue::F(rv)) => NodeValue::F(*lv % *rv),
-            (NodeValue::S(_), _) => NodeValue::F(left.to_float(0.0) / right.to_float(0.0)),
+            (NodeValue::S(_), _) => NodeValue::F(left.to_float(0.0) % right.to_float(0.0)),
             (_, _) => NodeValue::Empty,
         }
     }
+    /// 整数の余り。0で割った時は(割り算と同様に)panicせず非数を返す
+    fn int_mod(left: isize, right: isize) -> NodeValue {
+        if right == 0 { return NodeValue::F(f64::NAN); }
+        NodeValue::I(left.wrapping_rem(right))
+    }
+    /// 等しいか。文字列同士は文字列として、片方が数値なら数値として比較する
+    fn is_equal(left: &NodeValue, right: &NodeValue) -> bool {
+        match (left, right) {
+            (NodeValue::S(lv), NodeValue::S(rv)) => lv == rv,
+            (NodeValue::I(lv), NodeValue::I(rv)) => lv == rv,
+            (NodeValue::A(lv), NodeValue::A(rv)) =>
+                lv.len() == rv.len() && lv.iter().zip(rv).all(|(l, r)| Self::is_equal(l, r)),
+            // 値のない変数は空文字列や0と等しいとみなす
+            (NodeValue::Empty, NodeValue::S(v)) | (NodeValue::S(v), NodeValue::Empty) => v.is_empty(),
+            _ => match (left.as_number(), right.as_number()) {
+                (Some(lv), Some(rv)) => lv == rv,
+                _ => false,
+            },
+        }
+    }
+    /// 数値として解釈できる値なら数値を返す
+    fn as_number(&self) -> Option<f64> {
+        match self {
+            NodeValue::S(v) if v.trim().is_empty() => Some(0.0),
+            NodeValue::S(v) => v.trim().parse().ok(),
+            NodeValue::Empty | NodeValue::I(_) | NodeValue::F(_) | NodeValue::B(_) => Some(self.to_float(0.0)),
+            _ => None,
+        }
+    }
     pub fn calc_eq(left: &NodeValue, right: &NodeValue) -> NodeValue {
-        NodeValue::B(left.to_int(0) == right.to_int(0))
+        NodeValue::B(Self::is_equal(left, right))
     }
     pub fn calc_noteq(left: &NodeValue, right: &NodeValue) -> NodeValue {
-        NodeValue::B(left.to_int(0) != right.to_int(0))
+        NodeValue::B(!Self::is_equal(left, right))
     }
     pub fn calc_gt(left: &NodeValue, right: &NodeValue) -> NodeValue {
         NodeValue::B(left.to_float(0.0) > right.to_float(0.0))

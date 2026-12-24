@@ -20,7 +20,7 @@ pub fn register(ctx: &mut NodeContext) {
     ctx.add_sysfunc("超", sysargs(&[&["が"], &[""]]), sys_gt);
     ctx.add_sysfunc("未満", sysargs(&[&["が"], &[""]]), sys_lt);
     ctx.add_sysfunc("等", sysargs(&[&["が"], &["と"]]), sys_eq);
-    ctx.add_sysfunc("範囲内", sysargs(&[&["が"], &["から"], &["の", "までの"]]), sys_eq);
+    ctx.add_sysfunc("範囲内", sysargs(&[&["が"], &["から"], &["の", "までの"]]), sys_in_range);
     // 型変換
     ctx.add_sysfunc("TYPEOF", sysargs(&[&["の"]]), sys_typeof);
     ctx.add_sysfunc("変数型確認", sysargs(&[&["の"]]), sys_typeof);
@@ -99,6 +99,11 @@ fn sys_lteq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
 }
 fn sys_eq(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     Some(NodeValue::calc_eq(&args[0], &args[1]))
+}
+fn sys_in_range(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
+    let from = NodeValue::calc_gteq(&args[0], &args[1]);
+    let to = NodeValue::calc_lteq(&args[0], &args[2]);
+    Some(NodeValue::calc_and(&from, &to))
 }
 fn sys_typeof(_: &mut NodeContext, args: Vec<NodeValue>) -> Option<NodeValue> {
     let a = &args[0];

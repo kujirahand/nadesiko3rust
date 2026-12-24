@@ -402,7 +402,7 @@ fn run_array_ref(ctx: &mut NodeContext, node: &Node) -> NodeValue {
             let index_val_opt = run_node(ctx, index_node);
             match index_val_opt {
                 Some(index_val) => {
-                    // todo: 配列の範囲エラーをチェックする
+                    // 範囲外の要素は空とする
                     // println!("@@@array_ref.index={:?}", index_val);
                     val = val.get_array_index(index_val.to_int(0) as usize).unwrap_or(NodeValue::Empty);
                     // println!("@@@array_ref.val={:?}", val);
@@ -623,6 +623,44 @@ mod test_runner {
         assert_eq!(res, "30");
         let res = eval_str("A=[[0,1],[2,3]];A[0][1]を表示。");
         assert_eq!(res, "1");
+    }
+
+    #[test]
+    fn test_array_out_of_range() {
+        assert_eq!(eval_str("A=[1,2];「[{A[5]}]」を表示。"), "[]");
+        assert_eq!(eval_str("A=[1,2];「[{A[0-1]}]」を表示。"), "[]");
+    }
+
+    #[test]
+    fn test_eq() {
+        for (code, expected) in [
+            ("「abc」=「xyz」", "偽"),
+            ("「abc」=「abc」", "真"),
+            ("1.5=1.2", "偽"),
+            ("1.5=1.5", "真"),
+            ("1=1.0", "真"),
+            ("「5」=5", "真"),
+            ("「abc」=0", "偽"),
+            ("真=1", "真"),
+        ] {
+            assert_eq!(eval_str(&format!("A=({code});Aを表示")), expected, "{code}");
+        }
+        assert_eq!(eval_str("A=[1,2];B=[1,2];C=(A=B);Cを表示"), "真");
+        assert_eq!(eval_str("A=[1,2];B=[1,3];C=(A=B);Cを表示"), "偽");
+    }
+
+    #[test]
+    fn test_mod() {
+        assert_eq!(eval_str("「7」を3で割余して表示"), "1");
+        assert_eq!(eval_str("7を0で割余して表示"), "NaN");
+        assert_eq!(eval_str("7%0を表示"), "NaN");
+    }
+
+    #[test]
+    fn test_in_range() {
+        for (n, expected) in [(0, "偽"), (1, "真"), (2, "真"), (3, "真"), (4, "偽")] {
+            assert_eq!(eval_str(&format!("{n}が1から3の範囲内を表示")), expected, "{n}");
+        }
     }
 
     #[test]
