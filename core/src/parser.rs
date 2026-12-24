@@ -666,8 +666,18 @@ impl Parser {
         if !self.cur.eq_kind(TokenKind::ParenL) { return false; }
         
         let t = self.cur.next(); // skip '('
+        let depth = self.stack.len();
         if !self.check_value() {
             self.throw_error_token("『(..)』の内側に値が必要です。", t);
+            return false;
+        }
+        // 「(Aが3以上)」のように、閉じ括弧まで続きを読む
+        while !self.cur.eq_kind(TokenKind::ParenR) {
+            if !self.check_value() { break; }
+        }
+        if self.stack.len() > depth + 1 {
+            self.stack.truncate(depth);
+            self.throw_error_token("『(..)』の内側に余分な値があります。", t);
             return false;
         }
         // カッコの内側の値を読む

@@ -707,6 +707,17 @@ mod test_runner {
     }
 
     #[test]
+    fn test_paren_func() {
+        for (cond, expected) in [("(Aが3以上)ならば", "真"), ("(Aが5以上)ならば", "偽"), ("(Aが3以上)かつ(Aが5以下)ならば", "真")] {
+            let code = format!("A=4\nもし、{cond}「真」を表示。\n違えば「偽」を表示。");
+            assert_eq!(eval_print_str(&code), expected, "{cond}");
+        }
+        assert_eq!(eval_str("3と(4に5を足す)を掛けて表示"), "27");
+        assert!(eval_str("(1 2)を表示").starts_with("!!"));
+        assert!(eval_str("(1 2を表示").starts_with("!!"));
+    }
+
+    #[test]
     fn test_eq() {
         for (code, expected) in [
             ("「abc」=「xyz」", "偽"),
